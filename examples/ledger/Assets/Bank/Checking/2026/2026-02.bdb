@@ -1,0 +1,26 @@
+;; -*- mode: beancount -*-
+; beancount database file
+
+2026-02-02 * "Acme Payroll" ""
+  fitid: "CHK-0006"
+  id: "fbf2c338-a928-4335-a816-a2232259970e"
+  Assets:Bank:Checking                                             2500.00 USD
+  Income:Salary
+
+2026-02-03 * "Example Property Co" ""
+  fitid: "CHK-0007"
+  id: "738adfc6-8e49-40a0-83ea-bc609b5d0f78"
+  Assets:Bank:Checking                                            -1200.00 USD
+  Expenses:Home:Rent
+
+2026-02-16 * "Acme Payroll" ""
+  fitid: "CHK-0008"
+  id: "e00c12c5-dcbd-432c-86bc-1d4f163d79f4"
+  Assets:Bank:Checking                                             2500.00 USD
+  Income:Salary
+
+2026-02-27 * "Card payment" ""
+  fitid: "CHK-0009"
+  id: "811070b3-9f7f-45ef-a316-1412e23f8903"
+  Assets:Bank:Checking                                              -31.75 USD
+  Liabilities:Card                                                   31.75 USD

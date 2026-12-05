@@ -1,0 +1,7 @@
+; The example ledger's root file. Hand-written files (options, accounts) sit beside the store; the store's own
+; files are all included from its index, db.bdb, which beancount-db maintains.
+option "title" "beancount-db example"
+option "operating_currency" "USD"
+
+include "accounts.beancount"
+include "db.bdb"

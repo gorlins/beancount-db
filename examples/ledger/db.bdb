@@ -1,0 +1,8 @@
+;; -*- mode: beancount -*-
+; beancount database file
+include "Assets/Bank/Checking/account.bdb"
+include "Assets/Bank/Checking/2026/2026-01.bdb"
+include "Assets/Bank/Checking/2026/2026-02.bdb"
+include "Liabilities/Card/account.bdb"
+include "Liabilities/Card/2026/2026-01.bdb"
+include "Liabilities/Card/2026/2026-02.bdb"

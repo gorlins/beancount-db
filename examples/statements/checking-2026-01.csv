@@ -1,0 +1,7 @@
+date,amount,payee,fitid,balance
+2026-01-01,1000.00,Opening deposit,CHK-0001,
+2026-01-02,2500.00,Acme Payroll,CHK-0002,
+2026-01-03,-1200.00,Example Property Co,CHK-0003,
+2026-01-16,2500.00,Acme Payroll,CHK-0004,
+2026-01-28,-86.40,Card payment,CHK-0005,
+2026-01-31,,,,4713.60
