@@ -1,0 +1,110 @@
+# beancount-db configuration: standard (every opinion on).
+# Every setting is listed. See docs/configuration.md.
+
+# --- Canonical form ---
+
+# Where tags and links go: 'lines' puts each on its own line after the header, so adding one is a one-line diff;
+# 'header' keeps them on the header line, as beancount's printer does.
+# Standard: "lines". Least disruptive: "header".
+tags_and_links = "lines"
+
+# Give every transaction without an `id` a new UUID in its metadata.
+# Standard: true. Least disruptive: false.
+assign_ids = true
+
+# Collapse runs of whitespace in payees, narrations, and note comments, and omit an empty payee.
+# Standard: true. Least disruptive: false.
+clean_text = true
+
+# Sort metadata keys. When off, keys keep the order they were written in.
+# Standard: true. Least disruptive: false.
+sort_metadata = true
+
+# Posting order: 'canonical' orders postings by the transaction's shape (main account first, then categories;
+# position, cash, fees, then gains for a trade; outflow first for a transfer); 'as-written' keeps the input's order.
+# Standard: "canonical". Least disruptive: "as-written".
+posting_order = "canonical"
+
+# Which posting's amount is left out: 'canonical' picks it by rule (gains on a sale, else the only category, else the
+# only virtual-account posting); 'as-written' leaves out the one the input left out.
+# Standard: "canonical". Least disruptive: "as-written".
+elision = "canonical"
+
+# Cost and price form: 'total' writes a purchase's cost and every price as the total that changed hands ({{...}} and
+# @@), the amount a statement shows, except a per-unit amount of exactly 1 (a money market fund pegged to 1.00), which
+# stays per unit; a sale's lot spec stays as written. 'as-written' keeps the form of a cost as written, including {#
+# ...}, and writes a price per unit when it's exact, since beancount doesn't keep the written form of a price.
+# Standard: "total". Least disruptive: "as-written".
+cost_form = "total"
+
+# Pad each number with zeros to its commodity's precision (see `precision`). Written digits are never removed either
+# way.
+# Standard: true. Least disruptive: false.
+pad_precision = true
+
+# --- Layout and housekeeping ---
+
+# Move the files `document` directives point to into the store, at `<account>/docs/<YYYY>/`. When off, files stay
+# where they are and directives point to them with a relative path.
+# Standard: true. Least disruptive: false.
+manage_documents = true
+
+# Drop provable duplicates (identical balances, prices, notes, and documents) and fail on look-alikes. When off,
+# duplicates are kept and look-alikes aren't checked.
+# Standard: true. Least disruptive: false.
+drop_duplicates = true
+
+# Remove folders under the store root that a flush leaves with no files.
+# Standard: true. Least disruptive: false.
+remove_empty_folders = true
+
+# --- About this ledger ---
+
+# Asset and liability accounts, and their sub-accounts, with no statement of their own: clearing accounts that link
+# the two sides of a transfer, capitalized purchases, and the like. They're treated like categories: a transaction is
+# stored with its real account, and a virtual account's posting can be the one left out. A transaction with no real
+# account is stored with its virtual one.
+virtual_accounts = []
+
+# Metadata keys that record where an entry came from rather than what it says. Duplicates may differ in these keys;
+# the first in canonical order is kept.
+provenance_keys = []
+
+# Decimal places per commodity, for example { USD = 2 }. Overrides the precision inferred from the ledger (the most
+# common number of decimals for each commodity).
+precision = {}
+
+# The column (counting from 1) where the currency of every amount starts.
+currency_column = 76
+
+# The index file that includes every store file, relative to the store root.
+index = "db.bdb"
+
+# The file in each account's folder that holds the account's own directives: open, close, balance, pad, note, and
+# document. Changing it moves them to files of the new name on the next flush.
+account_file = "account.bdb"
+
+# --- Compaction ---
+
+# Merge a past year's months into a quarter when the quarter has at most this many transactions.
+compact_quarter_limit = 250
+
+# Merge a past year's partitions into the year when the year has at most this many transactions.
+compact_year_limit = 300
+
+# `split` splits a quarter or year file with more than this many transactions. Well above the merge limits, so a
+# partition near one doesn't flip between being merged and split.
+split_limit = 500
+
+# --- Safety ---
+
+# Load errors, by class name, that don't stop a flush.
+ignorable_errors = ["BalanceError"]
+
+# --- Importing ---
+
+# Metadata keys importers set to a source's own id for a statement line, such as OFX's `fitid` or Plaid's `plaid_id`,
+# on a posting or on the transaction. When importing, a line with the same id as a posting in the ledger, in the
+# statement's account, is that posting, whatever its date or amount. A line that matches a posting with another value
+# for the same key is an error.
+import_id_keys = ["fitid"]

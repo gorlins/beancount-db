@@ -1,0 +1,6 @@
+date,amount,payee,fitid,balance
+2026-02-02,2500.00,Acme Payroll,CHK-0006,
+2026-02-03,-1200.00,Example Property Co,CHK-0007,
+2026-02-16,2500.00,Acme Payroll,CHK-0008,
+2026-02-27,-31.75,Card payment,CHK-0009,
+2026-02-28,,,,8481.85

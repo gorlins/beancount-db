@@ -1,0 +1,6 @@
+;; -*- mode: beancount -*-
+; beancount database file
+
+2026-02-01 balance Assets:Bank:Checking                            4713.60 USD
+
+2026-03-01 balance Assets:Bank:Checking                            8481.85 USD

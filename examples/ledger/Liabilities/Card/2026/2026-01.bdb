@@ -1,0 +1,26 @@
+;; -*- mode: beancount -*-
+; beancount database file
+
+2026-01-05 * "Corner Cafe" ""
+  fitid: "CRD-0101"
+  id: "f4e4be8f-b56f-4df2-910c-7340551e6573"
+  Liabilities:Card                                                   -4.50 USD
+  Expenses:Food:Coffee
+
+2026-01-05 * "Corner Cafe" ""
+  fitid: "CRD-0102"
+  id: "f6a38cf5-9711-4712-9c39-75ad1e16b68d"
+  Liabilities:Card                                                   -4.50 USD
+  Expenses:Food:Coffee
+
+2026-01-09 * "Green Grocer" ""
+  fitid: "CRD-0103"
+  id: "964e1208-6953-4eeb-90e4-361d663b4f38"
+  Liabilities:Card                                                  -52.15 USD
+  Expenses:Food:Groceries
+
+2026-01-20 * "Green Grocer" ""
+  fitid: "CRD-0104"
+  id: "5f1f2304-0a1d-4b17-aadc-801c8ed79c60"
+  Liabilities:Card                                                  -25.25 USD
+  Expenses:Food:Groceries
