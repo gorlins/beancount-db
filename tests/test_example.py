@@ -28,14 +28,19 @@ def _import(root, *args):
 
 
 def _store_text(ledger):
-    """Every store file's text, with the random ids flush assigns taken out."""
+    """Every store file's entries, with the random ids flush assigns taken out.
+
+    Entries are compared as a sorted list: canonical order breaks ties between same-day transactions by their random
+    id, so their order differs from one import to the next. ``check`` verifies the order itself.
+    """
     out = {}
     for dirpath, _, names in os.walk(ledger):
         for name in names:
             if name.endswith(".bdb"):
                 path = os.path.join(dirpath, name)
                 with open(path) as f:
-                    out[os.path.relpath(path, ledger)] = re.sub(r'\n +id: "[^"]+"', "", f.read())
+                    text = re.sub(r'\n +id: "[^"]+"', "", f.read())
+                    out[os.path.relpath(path, ledger)] = sorted(text.split("\n\n"))
     return out
 
 
@@ -62,4 +67,5 @@ def test_importing_the_example_from_scratch_gives_the_committed_store(example):
                 os.rmdir(os.path.join(dirpath, d))
     _import(example)
     assert _store_text(ledger) == committed
+    assert cli.main(["check", str(ledger / "main.beancount")]) == 0
     assert loader.load_file(str(ledger / "main.beancount"))[1] == []
