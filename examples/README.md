@@ -1,6 +1,6 @@
 # Example
 
-A small ledger built entirely by `beancount-db import`, from two months of made-up statements for a checking account
+A small ledger built entirely by `bean-db import`, from two months of made-up statements for a checking account
 and a credit card.
 
 | Path | What it is |
@@ -9,14 +9,14 @@ and a credit card.
 | `importers.py` | A minimal beangulp importer for those CSVs, with a made-up payee-to-category map. |
 | `import.py` | The import script: `beancount_db.ingest.StoreIngest`, which is `beangulp.Ingest` plus an `import` command. |
 | `ledger/main.beancount` | The ledger's root file. It includes the hand-written `accounts.beancount` and the store's index, `db.bdb`. |
-| `ledger/beancount-db.toml` | The standard configuration from `beancount-db config`, with `import_id_keys = ["fitid"]`. |
+| `ledger/beancount-db.toml` | The standard configuration from `bean-db config`, with `import_id_keys = ["fitid"]`. |
 | `ledger/Assets/`, `ledger/Liabilities/` | The store: one file per account and month, written by beancount-db. |
 
 From this folder, with beancount-db installed with its `import` extra:
 
 ```bash
 python import.py import --dry-run   # what would be imported: nothing, since the ledger already has it all
-beancount-db check ledger/main.beancount
+bean-db check ledger/main.beancount
 bean-check ledger/main.beancount
 fava ledger/main.beancount
 ```

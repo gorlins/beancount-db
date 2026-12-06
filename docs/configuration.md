@@ -6,9 +6,9 @@ setting is optional, and the defaults are the **standard** profile: every opinio
 ## Generating the file
 
 ```bash
-beancount-db config                       # print the standard profile
-beancount-db config --least-disruptive    # print the least disruptive profile
-beancount-db config --least-disruptive --write   # replace beancount-db.toml with it
+bean-db config                       # print the standard profile
+bean-db config --least-disruptive    # print the least disruptive profile
+bean-db config --least-disruptive --write   # replace beancount-db.toml with it
 ```
 
 The generated file lists every setting with its description and both profiles' values, so it doubles as a reference.
@@ -31,14 +31,14 @@ Like every command, `config` takes the ledger file (or `$BEANCOUNT_FILE`) or `--
 Each opinion is a switch, so a migration can be a series of small commits, each one reviewable on its own:
 
 1. Commit the ledger as it is.
-2. `beancount-db config --least-disruptive --write`, then fill in `virtual_accounts` and anything else in
+2. `bean-db config --least-disruptive --write`, then fill in `virtual_accounts` and anything else in
    [About this ledger](#about-this-ledger).
-3. `beancount-db flush --dry-run` to see the plan, then `beancount-db flush`. This first flush is the big one: it
+3. `bean-db flush --dry-run` to see the plan, then `bean-db flush`. This first flush is the big one: it
    moves entries into their partitions and aligns amounts on the currency column. Review it with `git diff -w`,
    check it with `bean-check`, compare balances before and after, and commit it on its own.
 4. Turn on one switch in `beancount-db.toml`, flush, check, and commit the setting and the files it changed together.
    Repeat for each switch.
-5. When every switch is on, `beancount-db config --standard --write` should leave `flush --dry-run` with nothing to
+5. When every switch is on, `bean-db config --standard --write` should leave `flush --dry-run` with nothing to
    do.
 
 Any order works, since every switch is independent. One that keeps each commit small and easy to review:

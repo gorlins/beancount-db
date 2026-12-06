@@ -31,10 +31,10 @@ python import.py import downloads/ --dry-run        # print what would be added,
 python import.py import --year 2025 --account Assets:Checking
 ```
 
-**The beancount-db CLI**, naming the script's `StoreIngest` (or any `beangulp.Ingest`, or a list of importers):
+**The `bean-db` command**, naming the script's `StoreIngest` (or any `beangulp.Ingest`, or a list of importers):
 
 ```bash
-beancount-db import ledger.beancount --ingest import.py:INGEST --source downloads/ --archive
+bean-db import ledger.beancount --ingest import.py:INGEST --source downloads/ --archive
 ```
 
 **Python**, for a pipeline that fetches files first:

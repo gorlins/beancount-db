@@ -17,7 +17,7 @@ uv add "beancount-db[import] @ git+https://github.com/gorlins/beancount-db"
 or `pip install "beancount-db[import] @ git+https://github.com/gorlins/beancount-db"`. It needs Python 3.12 or newer
 and [beancount](https://github.com/beancount/beancount) 3. It works with stock beancount, beangulp, and
 [Fava](https://github.com/beancount/fava): the store is plain beancount files, so Fava, `bean-check`, and
-`bean-query` read it like any ledger.
+`bean-query` read it like any ledger. Its own command is `bean-db`, named to sit beside them.
 
 To see it work, the [example](examples/) imports two months of made-up statements into a small store.
 
@@ -55,7 +55,7 @@ typed, or what else is in its file. So:
   the wrong file, the next flush puts it right.
 - Flush renders and checks *every* file, so it never trusts that something is up to date. It only *writes* the files
   whose bytes differ from the correct rendering. Skipping a write is an optimization, never an assumption.
-- `beancount-db check` fails if any file on disk isn't exactly its canonical rendering, so CI can enforce canonical
+- `bean-db check` fails if any file on disk isn't exactly its canonical rendering, so CI can enforce canonical
   form.
 
 ## Scope
@@ -134,27 +134,27 @@ beancount_db/
   store.py      Plan, verify, and apply; index file; journal
   sign.py       Ledger signatures
   ingest.py     Importing with beangulp importers: matching, hooks, and the `import` command (needs beangulp)
-  cli.py        `beancount-db flush | import | compact | split | check | sign | config`
+  cli.py        `bean-db flush | import | compact | split | check | sign | config`
 ```
 
-The package ships its own CLI and doesn't depend on any consumer script. Every command that writes (`flush`,
+The package ships its own CLI, `bean-db`, and doesn't depend on any consumer script. Every command that writes (`flush`,
 `import`, `compact`, and `split`) takes `--dry-run`, or `-n` as in beangulp's `archive`, which prints the plan (files
 that would change, files that would move or be removed, and duplicates dropped) and stops:
 
 ```bash
-beancount-db flush   ledger.beancount            # verify and apply
-beancount-db import  ledger.beancount --ingest import.py:INGEST   # import what's new, then flush
-beancount-db compact ledger.beancount            # merge small, old partitions
-beancount-db split   ledger.beancount            # split oversized partitions
-beancount-db check   ledger.beancount            # fail if any file isn't canonical; --converge N for plugins
-beancount-db sign    ledger.beancount            # one hash of what the ledger means; --sign on the commands above
-beancount-db config  ledger.beancount            # print a complete beancount-db.toml (--least-disruptive, --write)
+bean-db flush   ledger.beancount            # verify and apply
+bean-db import  ledger.beancount --ingest import.py:INGEST   # import what's new, then flush
+bean-db compact ledger.beancount            # merge small, old partitions
+bean-db split   ledger.beancount            # split oversized partitions
+bean-db check   ledger.beancount            # fail if any file isn't canonical; --converge N for plugins
+bean-db sign    ledger.beancount            # one hash of what the ledger means; --sign on the commands above
+bean-db config  ledger.beancount            # print a complete beancount-db.toml (--least-disruptive, --write)
 ```
 
 The ledger argument can be left out when `BEANCOUNT_FILE` is set, as it is for fava.
 
 Configuration lives in `beancount-db.toml` next to the index, or is passed by Python callers. Every opinion in
-canonical form is a switch, so an existing ledger can adopt them one commit at a time, and `beancount-db config`
+canonical form is a switch, so an existing ledger can adopt them one commit at a time, and `bean-db config`
 prints a complete file for the standard or the least-disruptive profile (see [Configuration](docs/configuration.md)).
 
 Consumers with their own needs, such as an import pipeline, call the Python API directly:
@@ -176,7 +176,7 @@ The Python floor starts at `>=3.12`, and raising it is decided case by case.
 beancount-db depends on no other plugin or importer package, and they don't depend on it. It's meant to work with:
 
 - **beangulp importers**, such as [beancount-yapp](https://github.com/gorlins/beancount-yapp)'s Plaid importers:
-  `beancount-db import` or `StoreIngest` runs them and merges what they find into the store.
+  `bean-db import` or `StoreIngest` runs them and merges what they find into the store.
 - **Plugins and Fava extensions**, such as [beancount-sg](https://github.com/gorlins/beancount-sg): plugins run when
   the ledger loads, and a flush persists their output (see [Plugins](docs/plugins.md)). Tools that edit files in
   place, like Fava's editor, are fine too: the next flush writes their edits in canonical form.

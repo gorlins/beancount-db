@@ -35,7 +35,7 @@ necessarily a fixed point:
   [Writing safely](writing-safely.md#plan-verify-and-apply)).
 - **Plugin convergence (eventual):** with plugins, repeated flushes should reach a fixed point. Well-designed plugins
   do. If a set of plugins never settles and keeps cycling between states, that's a bug in the plugins.
-- `beancount-db check --converge N` flushes a temporary copy of the ledger up to N times and reports whether the
+- `bean-db check --converge N` flushes a temporary copy of the ledger up to N times and reports whether the
   output stabilizes. If it doesn't, it prints the last flush's plan, which names the files that keep changing. It
   runs even when the store isn't canonical yet, since plugin output that hasn't been persisted makes it so, and the
   command fails if either check does.

@@ -13,7 +13,7 @@ Implemented, with tests on fixture ledgers, and in use on a real ledger:
 - ledger signatures
 - `flush`, `compact`, `split`, `check` (with `--converge`), `sign`, and `config`; each writing command takes
   `--dry-run` and `--sign`
-- `import` with beangulp importers and hooks, as a `beancount-db` command and as a command added to a beangulp
+- `import` with beangulp importers and hooks, as a `bean-db` command and as a command added to a beangulp
   script (see [Importing](importing.md))
 
 ## Adopting beancount-db in an existing ledger
@@ -25,13 +25,13 @@ An existing ledger moves onto beancount-db one reviewable step at a time:
    changes nothing.
 2. **Configure.** Virtual accounts, and provenance keys for duplicates that differ only in where they came from. See
    [Configuration](configuration.md), and the [example ledger](../examples/ledger/) for a small complete setup.
-3. **Switch the import pipeline.** Use `beancount-db import` (or `StoreIngest`) with beangulp importers, or pass an
+3. **Switch the import pipeline.** Use `bean-db import` (or `StoreIngest`) with beangulp importers, or pass an
    existing pipeline's entries to `Store.flush` as `new_entries`.
 4. **Migrate one rule at a time.** Flush with the least-disruptive profile and commit that on its own, then turn
    rules on one at a time, a commit each (see
    [Configuration](configuration.md#moving-an-existing-ledger-one-rule-at-a-time)). Or turn everything on and
    migrate in one commit.
-5. **CI.** Run `beancount-db check` on every push.
+5. **CI.** Run `bean-db check` on every push.
 
 ## Before 1.0
 
