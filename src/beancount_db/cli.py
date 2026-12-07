@@ -1,6 +1,6 @@
 """Keep a beancount ledger's store files canonical.
 
-``beancount-db flush | import | compact | split | check | sign | config``.
+``bean-db flush | import | compact | split | check | sign | config``.
 """
 
 from __future__ import annotations
@@ -226,7 +226,7 @@ LEDGER_ENV = "BEANCOUNT_FILE"
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="beancount-db", description=__doc__)
+    parser = argparse.ArgumentParser(prog="bean-db", description=__doc__)
 
     # Arguments every command takes.
     common = argparse.ArgumentParser(add_help=False)

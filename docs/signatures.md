@@ -5,10 +5,10 @@ the same entries, as Python sees them, however and wherever those entries are wr
 that a command only changed the layout:
 
 ```bash
-beancount-db sign ledger.beancount                      # print the signature
-beancount-db sign ledger.beancount --expect 51fe...       # fail unless it matches
-beancount-db compact ledger.beancount                   # signs before and after, and fails if it changed
-beancount-db flush ledger.beancount --sign              # report what a flush changed in meaning
+bean-db sign ledger.beancount                      # print the signature
+bean-db sign ledger.beancount --expect 51fe...       # fail unless it matches
+bean-db compact ledger.beancount                   # signs before and after, and fails if it changed
+bean-db flush ledger.beancount --sign              # report what a flush changed in meaning
 ```
 
 The signature is computed from the ledger as `beancount.loader` returns it, so it includes everything plugins add,

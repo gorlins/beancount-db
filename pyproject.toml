@@ -33,7 +33,7 @@ import = [
 ]
 
 [project.scripts]
-beancount-db = "beancount_db.cli:main"
+bean-db = "beancount_db.cli:main"
 
 [project.urls]
 Repository = "https://github.com/gorlins/beancount-db"
