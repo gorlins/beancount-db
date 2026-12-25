@@ -473,6 +473,27 @@ def test_cli_warns_about_balances_the_import_breaks(ledger, capsys):
     assert "1 load error(s) it didn't have before" in out and "BalanceError" in out
 
 
+def test_import_reports_a_second_balance_failure_on_the_same_day(ledger, capsys):
+    inbox(
+        ledger,
+        '2026-11-02 * "Cafe"\n  Liabilities:Card  -12.50 USD\n  Expenses:Food\n\n'
+        "2026-11-10 balance Liabilities:Card  -20.00 USD\n"
+        "2026-11-10 balance Liabilities:Card  -12.50 USD\n",
+    )
+    ledger.flush()
+    assert len(ledger.load()[1]) == 1  # the -20.00 balance already fails
+    statement(ledger, "in/nov.card.csv", ["2026-11-03,-1.00,Deli,"])
+    script = ledger.write("import.py", SCRIPT.format(tests=os.path.dirname(__file__)))
+    status = cli.main(
+        ["import", ledger.main, "--ingest", f"{script}:INGEST", "--source", os.path.join(ledger.root, "in")]
+    )
+    assert status == 0
+    out = capsys.readouterr().out
+    # The -12.50 balance passed before and fails now, on the same day and account as the failure that was there.
+    # The -20.00 balance's message changes with the new computed amount, so it's reported too.
+    assert "2 load error(s) it didn't have before" in out
+
+
 def test_ingest_subclass_adds_an_import_command(ledger):
     statement(ledger, "in/nov.card.csv", ["2026-11-02,-12.50,Cafe,"])
     ingest = StoreIngest([CardCSV()])

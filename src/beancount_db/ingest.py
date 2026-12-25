@@ -12,7 +12,7 @@ import importlib.util
 import os
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -741,15 +741,26 @@ def run_import(ledger: str, ingest, sources, *, root=None, hooks=None, dry_run=F
 
 def new_errors(before, after) -> list[str]:
     """Load errors in ``after`` that ``before`` didn't have, such as balances an import made fail. Flush lets these
-    through (``ignorable_errors``), so an import reports them instead."""
+    through (``ignorable_errors``), so an import reports them instead.
+
+    Errors match by type, date, account, and message, as a multiset: a second failure on the same day and account is
+    reported, and so is an existing failure whose message an import changed (its amounts, say). An identical repeat
+    still counts, so one failure that has been there before isn't reported again."""
 
     def key(e):
         entry = e.entry
         where = (entry.date, getattr(entry, "account", None)) if entry is not None else None
-        return (type(e).__name__, where)
+        return (type(e).__name__, where, e.message)
 
-    seen = {key(e) for e in before}
-    return [f"{type(e).__name__}: {e.message}" for e in after if key(e) not in seen]
+    seen = Counter(key(e) for e in before)
+    added = []
+    for e in after:
+        k = key(e)
+        if seen[k]:
+            seen[k] -= 1
+        else:
+            added.append(f"{type(e).__name__}: {e.message}")
+    return added
 
 
 @click.command("import")
