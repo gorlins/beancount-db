@@ -58,9 +58,6 @@ Concerns about what is implemented, from review, that the code doesn't settle ye
   batch-edit extension, don't know about beancount-db's lock file, so they can race with a flush. The next flush
   puts their edits in canonical form, so nothing is lost unless both write at once. A tool can opt in by holding the
   same `filelock` lock (the store's lock file is documented in [Writing safely](writing-safely.md)).
-- **New load errors after an import are grouped coarsely.** `import` warns about load errors it introduced by
-  comparing error type, date, and account with the errors from before, so a new failing balance on the same day and
-  account as an existing failure isn't reported.
 
 ## Publishing
 

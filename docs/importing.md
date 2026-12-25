@@ -71,8 +71,11 @@ The pipeline is beangulp's `extract` command, with the store in place of the pri
    them, so the command flushes the reloaded ledger once more to persist what the plugins add (see
    [Plugins](plugins.md)). The store ends up canonical.
 8. **Report** every file with its counts and new entries, and warn about load errors the ledger didn't have before,
-   such as a balance assertion that fails now. Flush lets `ignorable_errors` through, so a reimport that adds a
-   transaction twice would otherwise pass quietly.
+   such as a balance assertion that fails now. An error counts as before when the ledger had one with the same type,
+   date, account, and message, matched one to one, so a second failure on the same day and account is reported too.
+   An existing failure whose message changed, because an import changed the amounts in it, is reported again: the
+   message is what the user reads, so a changed one is news. Flush lets `ignorable_errors` through, so a reimport that
+   adds a transaction twice would otherwise pass quietly.
 
 If any file fails, because its importer raised or because its ids disagree with the ledger's (see [Ids](#ids)),
 nothing is written and nothing is archived; `--keep-going` flushes the files that worked. `--dry-run` stops after
