@@ -111,8 +111,8 @@ def find_unrecorded(
     """Files in the store's document folders (``<Account/Path>/<YYYY>/docs/``) that no directive points to.
 
     ``recorded`` holds the :func:`file_id` of each file directives point to, ``opened`` the date each account was
-    opened, and ``roots`` the ledger's account root names. Returns a ``document`` directive for each file that can have one, and
-    ``(path, reason)`` for each that can't.
+    opened, and ``roots`` the ledger's account root names. Returns a ``document`` directive for each file that can have
+    one, and ``(path, reason)`` for each that can't.
     """
     found: list[data.Document] = []
     skipped: list[tuple[str, str]] = []
