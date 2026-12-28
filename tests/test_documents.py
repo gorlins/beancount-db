@@ -289,3 +289,41 @@ def test_a_dry_run_and_check_show_a_file_to_record(ledger, capsys):
     assert cli.main(["check", ledger.main]) == 1
     assert f"record document {DOCS}/2026-Q1.statement.pdf on 2026-03-31" in capsys.readouterr().out
     assert not ledger.exists(f"{YEAR}/2026-03.bdb")
+
+
+# Duplicate directives
+
+
+@pytest.mark.parametrize(
+    "name, dates, kept",
+    [
+        ("2026-Q1.statement.pdf", ("2026-04-02", "2026-03-31"), "2026-03-31"),  # the period's last day
+        ("2026-04-02.statement.pdf", ("2026-03-31", "2026-04-02"), "2026-04-02"),  # the name's date
+        ("2026-Q1.statement.pdf", ("2026-04-05", "2026-04-02"), "2026-04-02"),  # neither, so the earliest
+        ("2026-Q1.statement.pdf", ("2026-03-31", "2026-03-31"), "2026-03-31"),
+    ],
+)
+def test_an_account_has_one_directive_for_a_file(ledger, name, dates, kept):
+    ledger.write(f"{DOCS}/{name}", "x")
+    first, second = dates
+    inbox(
+        ledger,
+        f'{first} document Assets:Checking "{DOCS}/{name}" #one\n  aa: "1"\n'
+        f'{second} document Assets:Checking "{DOCS}/{name}" #two ^link\n  bb: "2"\n',
+    )
+    assert len(ledger.flush().dropped) == 1
+    (month,) = [f for f in ledger.files_under(YEAR) if f.endswith(".bdb")]
+    assert month == f"{YEAR}/{kept[:7]}.bdb"
+    text = ledger.read(month)
+    assert text.count(" document ") == 1 and f"{kept} document" in text
+    assert all(s in text for s in ("#one", "#two", "^link", 'aa: "1"', 'bb: "2"'))
+    assert ledger.files_under(DOCS) == [f"{DOCS}/{name}"]
+    assert ledger.flush().empty
+
+
+def test_copies_on_different_dates_are_both_kept(ledger):
+    ledger.write(f"{DOCS}/2026-01-31.notice.pdf", "same")
+    ledger.write(f"{DOCS}/2026-02-28.notice.pdf", "same")
+    plan = ledger.flush()
+    assert len(plan.recorded) == 2 and not plan.dropped
+    assert ledger.flush().empty

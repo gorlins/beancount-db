@@ -638,6 +638,22 @@ def _filed_name_and_date(importer, path: str):
     return name, importer.date(path) or name_date(base) or bg_utils.getmdate(path)
 
 
+def drop_recorded_documents(result: ImportResult, entries) -> None:
+    """Drop the ``document`` directives importers wrote for files their account already has one for. The ledger's
+    directive wins, whatever its date, since a person may have changed it."""
+    recorded = {(e.account, file_id(e.filename)) for e in entries if isinstance(e, data.Document)}
+    dropped = set()
+    for f in result.files:
+        again = {
+            id(e) for e in f.entries if isinstance(e, data.Document) and (e.account, file_id(e.filename)) in recorded
+        }
+        f.entries = [e for e in f.entries if id(e) not in again]
+        f.new -= len(again)
+        f.duplicates += len(again)
+        dropped |= again
+    result.new_entries = [e for e in result.new_entries if id(e) not in dropped]
+
+
 def record_documents(result: ImportResult, store: Store, entries) -> None:
     """Add a ``document`` directive to ``result`` for each imported file that has none. The flush then files it.
 
@@ -762,6 +778,7 @@ def import_files(
                 f"{len(result.failed)} file(s) failed to import; nothing was written",
                 [f"{p}: {err}" for p, err in result.failed],
             )
+        drop_recorded_documents(result, entries)
         if record:
             record_documents(result, store, entries)
         plan = None

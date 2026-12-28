@@ -10,7 +10,7 @@ dropped.
 | Transaction                                | never deduplicated                                     | two transactions with the same `id`     |
 | Balance                                    | date, account, amount (number and currency), tolerance | same date and account, different amount |
 | Note                                       | date, account, comment                                 | none                                    |
-| Document                                   | date, account, file contents                           | different file at the same location     |
+| Document                                   | account, and the same file, or date and file contents  | different file at the same location     |
 | Price                                      | date, base, quote, number                              | see edge case 2                         |
 | Open, Close, Commodity, Pad, Event, Custom | not deduplicated by beancount-db                       | duplicates are beancount load errors    |
 
@@ -20,8 +20,14 @@ dropped.
   tolerance. Two *different* amounts for the same account and day contradict each other. Beancount would report one
   as a `BalanceError`, which flush ignores (see [Load errors](writing-safely.md#load-errors)), so dedup has to catch
   it as an error.
-- **Metadata on duplicates** is merged into the entry that's kept, so a duplicate's extra keys aren't lost.
-- **Documents** are deduplicated before their files are placed, so only the kept directive's file moves into the
+- **Metadata, tags, and links on duplicates** are merged into the entry that's kept, so a duplicate's extra ones
+  aren't lost.
+- **Documents** need one directive per file. Two directives of one account that point to the same file are duplicates
+  even when their dates differ. The one kept has the date the file's name states (the last day, for a period), or the
+  earliest date if none of them has that one. Separate files with the same contents are only duplicates on the same
+  date, because the same document can be sent twice. An importer's directive for a file that the account already has
+  one for is dropped, whatever the dates.
+- Documents are deduplicated before their files are placed, so only the kept directive's file moves into the
   store. A dropped duplicate's file is left where it was, and a copy in a document folder isn't given a directive.
 - With `drop_duplicates` off, duplicates are kept and look-alikes aren't checked. Two transactions with the same `id`
   are still an error, because verify matches transactions by `id`.

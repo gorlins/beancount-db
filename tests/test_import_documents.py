@@ -192,3 +192,14 @@ def test_a_second_download_of_a_period_is_left_for_a_person(ledger):
     result, _ = run(ledger)
     assert [e.date for e in result.new_entries] == [date(2026, 12, 2)]  # what's new in it is still imported
     assert os.path.exists(src) and "already exists" in result.not_archived[0][1]
+
+
+def test_reimporting_keeps_the_ledgers_own_document(ledger):
+    # Its date was changed by hand, so the importer's directive for the file differs from it.
+    statement(ledger, "in/2026-11.card.csv", ROW)
+    run(ledger, importer=WritesItsOwn())
+    december = "Liabilities/Card/2026/2026-12.bdb"
+    ledger.write(december, ledger.read(december).replace("2026-12-01 document", "2026-12-05 document"))
+    result, plan = run(ledger, None, WritesItsOwn())
+    assert not result.new_entries and not result.documents and plan is None
+    assert ledger.read(december).count(" document ") == 1 and "2026-12-05 document" in ledger.read(december)
