@@ -184,8 +184,8 @@ Assets/Checking/Bank/
 - **Moves are part of the changeset.** They're journaled with the other writes (see
   [Writing safely](writing-safely.md#plan-verify-and-apply)). A file brought in from outside the store is copied
   first, and its source is removed only after the rest of the changeset is applied.
-- **Files in place stay.** A file that's already where it belongs is never moved or removed, however the directive
-  writes its path, and even if another directive points to it too.
+- **One file, several directives.** If directives of two accounts point to the same file, each account's folder gets a
+  copy of it.
 - **Never overwrite.** If the location already holds a different file, the flush fails. If it holds an identical
   file, the two directives are duplicates (see [Deduplication](deduplication.md)).
 - A directive whose file doesn't exist is already a beancount load error, so the flush refuses to run.
