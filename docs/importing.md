@@ -25,7 +25,7 @@ if __name__ == "__main__":
 ```
 
 ```bash
-python import.py import                             # every file in the archive
+python import.py import                             # reimport every document the ledger has
 python import.py import downloads/                  # import new downloads, and file them in the store
 python import.py import downloads/ --dry-run        # print what would be added, and the flush plan
 python import.py import --year 2025 --account Assets:Checking
@@ -52,11 +52,12 @@ print(result.summary())
 
 The pipeline is beangulp's `extract` command, with the store in place of the printed output:
 
-1. **Find files.** Every file under the sources, in a stable order. The default source is the archive root (see
-   [Archiving](#archiving-elsewhere)), plus the store's document folders. Which files to import is the importers' call: any file an importer's `identify` claims
-   is imported, as with beangulp, and only files beangulp considers too large are left out. `--year` keeps files
-   whose name starts with the year, the way `archive` names them, and `--account` keeps files whose importer's
-   account is that account or under it. Both are checked before anything is extracted.
+1. **Find files.** Every file under the sources, in a stable order. With no sources, it's the files the ledger's
+   `document` directives point to (see [Reimporting](#reimporting)). Which files to import is the importers' call: any
+   file an importer's `identify` claims is imported, as with beangulp, and only files beangulp considers too large are
+   left out. `--year` keeps files whose name starts with the year, or whose directive is dated in it when there are no
+   sources, and `--account` keeps files whose importer's account is that account or under it. Both are checked before
+   anything is extracted.
 2. **Identify and extract** with beangulp's own `identify` and `extract_from_file`, passing the ledger's entries as
    `existing`. A file two importers claim is an error, as it is in beangulp.
 3. **Leave out what the ledger has.** Each entry the ledger already has is marked `__duplicate__`, the marker
@@ -176,6 +177,16 @@ files that too.
 With `manage_documents` off, the directive points to the file where it is, and nothing moves. With
 `import_documents` off, no directive is added, and `--archive` can file the sources instead.
 
+### Reimporting
+
+`import` with no sources reimports the files the ledger's `document` directives point to, wherever they are, rather
+than searching folders. So the ledger says what its sources are, `--year` goes by a directive's date, and nothing else
+in the store is offered to the importers. Files no importer identifies, such as PDFs, are passed over.
+
+A file saved in a document folder by hand is reimported once it has its directive, which the next `flush` adds. An
+archive from before `import_documents` has no directives, so name its folder once (`import documents/`), and its files
+are recorded and filed.
+
 ## Archiving elsewhere
 
 With `import_documents` off, `--archive` moves each imported file to where beangulp's `archive` command files it:
@@ -185,10 +196,10 @@ Archiving happens only after a successful flush, and a dry run only reports wher
 `import_documents` on, `--archive` changes nothing, since the files are already filed in the store.
 
 The archive root is `--archive-root`, else the `archive_root` given to `StoreIngest`, else the store root. It's also
-the default source, so `import` with no sources reimports the whole archive. beangulp's `archive` command is still
-there for filing documents without importing them.
+the default source while `import_documents` is off, so `import` with no sources reimports the whole archive.
+beangulp's `archive` command is still there for filing documents without importing them.
 
-Two consequences of these defaults:
+Two consequences of these defaults, with `import_documents` off:
 
 - **With the archive root equal to the store root**, every `.bdb` file and document in the store goes through every
   importer's `identify` on a reimport. That takes seconds with typical importers, but an importer whose `identify` is

@@ -60,14 +60,30 @@ def test_an_imported_file_is_recorded_and_filed(ledger):
     assert ledger.load()[1] == [] and ledger.flush().empty
 
 
-def test_reimporting_from_the_document_folders_changes_nothing(ledger):
+def test_reimporting_reads_the_files_document_directives_point_to(ledger):
     statement(ledger, "in/nov.card.csv", ROW)
     run(ledger)
-    # No sources: the archive root, here elsewhere, and the document folders.
-    os.makedirs(os.path.join(ledger.root, "archive"))
-    result, plan = run(ledger, None, archive_root=os.path.join(ledger.root, "archive"))
-    assert plan is None and result.files[0].duplicates == 1
+    statement(ledger, "in/unrelated.card.csv", "2026-11-03,-1.00,Cafe,A2")  # no directive points to it
+    statement(ledger, "elsewhere/oct.card.csv", "2026-10-03,-2.00,Cafe,A3")  # one outside the store's files does
+    ledger.write("main.beancount", ledger.read("main.beancount") + 'include "hand.beancount"\n')
+    ledger.write("hand.beancount", '2026-10-31 document Liabilities:Card "elsewhere/oct.card.csv"\n')
+    result, _ = run(ledger, None)
+    assert [f.new for f in result.files] == [1, 0]
+    assert [e.date for e in result.new_entries] == [date(2026, 10, 3)]
     assert result.documents == result.archived == result.not_archived == []
+    assert run(ledger, None)[1] is None
+
+
+def test_reimporting_a_year_goes_by_the_directives_date(ledger):
+    statement(ledger, "in/2025-12-18 - 2026-01-17.card.csv", ROW)
+    run(ledger)
+    assert len(run(ledger, None, year="2026")[0].files) == 1
+    assert len(run(ledger, None, year="2025")[0].files) == 0
+
+
+def test_reimporting_without_documents_says_so(ledger, capsys):
+    assert run_import(ledger.main, [Dated()], None) == 0
+    assert "no document directives to reimport from" in capsys.readouterr().out
 
 
 def test_a_file_named_for_a_period_is_dated_by_it_and_keeps_it(ledger):

@@ -28,7 +28,7 @@ from beangulp.importer import Adapter, ImporterProtocol
 
 from . import route
 from .config import Config
-from .documents import NAME_META, document_folders, document_path, file_id, name_date, name_period, with_period_of
+from .documents import NAME_META, document_path, file_id, name_date, name_period, with_period_of
 from .errors import BeancountDbError, IngestError
 from .store import Plan, Store, sha256
 
@@ -714,11 +714,12 @@ def import_files(
     dry_run: bool = False,
     log=None,
 ) -> tuple[ImportResult, Plan | None]:
-    """Import ``sources`` (default: the archive root) into the store, and flush.
+    """Import ``sources`` into the store, and flush.
 
     ``importers`` is a list of importers or a ``beangulp.Ingest``, whose hooks are used unless ``hooks`` is given.
-    With no ``sources``, the store's document folders are imported too. Refuses to start on a ledger that wouldn't
-    flush, and flushes nothing when a file fails unless ``keep_going``.
+    With no ``sources``, it reimports the files the ledger's ``document`` directives point to, or, with the
+    ``import_documents`` setting off, the archive root. Refuses to start on a ledger that wouldn't flush, and flushes
+    nothing when a file fails unless ``keep_going``.
 
     With the ``import_documents`` setting on, the flush also records each imported file with a ``document`` directive
     and files it (see :func:`record_documents`). With it off, ``archive`` moves each imported file under
@@ -732,8 +733,15 @@ def import_files(
     record = store.config.import_documents
     if archive and record and not store.config.manage_documents:
         raise IngestError("archiving would move files that new directives point to; turn on manage_documents instead")
-    if not sources:
-        sources = [archive_root, *(folder for folder, *_ in document_folders(store.root))]
+    if not sources and record:
+        # The directive says which year a file belongs to, better than its name does.
+        documents = [e for e in entries if isinstance(e, data.Document)]
+        sources = [e.filename for e in documents if not year or e.date.isoformat().startswith(str(year))]
+        year = None
+        if not documents and log:
+            log("the ledger has no document directives to reimport from; name the files or folders to import")
+    elif not sources:
+        sources = [archive_root]
     store.check_errors(errors)  # before a long extraction, not after
     with store.lock():
         result = extract_new(
@@ -858,7 +866,7 @@ def new_errors(before, after) -> list[str]:
 )
 @click.option("--root", type=click.Path(file_okay=False), help="Store root (default: the ledger's directory).")
 @click.option("--account", "-a", help="Only import files whose importer's account is this one or under it.")
-@click.option("--year", "-y", help="Only import files whose name starts with this year.")
+@click.option("--year", "-y", help="Only import files whose name, or document directive's date, starts with this year.")
 @click.option("--fill-metadata/--no-fill-metadata", default=True, help="Add new metadata keys to matched entries.")
 @click.option("--keep-going", "-k", is_flag=True, help="Flush the files that worked when some fail.")
 @click.option(
@@ -869,8 +877,8 @@ def new_errors(before, after) -> list[str]:
 @click.option(
     "--archive-root",
     type=click.Path(file_okay=False),
-    help="Where documents are archived, and what to import by default (default: the script's archive_root, or the "
-    "store root).",
+    help="With import_documents off, where documents are archived, and what to import by default (default: the "
+    "script's archive_root, or the store root).",
 )
 @click.option("--dry-run", "-n", is_flag=True, help="Print the plan and stop.")
 @click.pass_obj
@@ -879,8 +887,9 @@ def _import_command(
 ):
     """Import documents into the ledger's store.
 
-    Walk the SRC files and directories (default: the archive root), extract entries with the configured importers,
-    leave out the ones the ledger already has, run the hooks, and flush the rest into the store.
+    Walk the SRC files and directories (default: the files the ledger's document directives point to), extract entries
+    with the configured importers, leave out the ones the ledger already has, run the hooks, and flush the rest into the
+    store.
     """
     ledger = ledger or getattr(ingest, "ledger", None)
     if not ledger:

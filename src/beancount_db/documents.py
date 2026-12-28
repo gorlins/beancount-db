@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Container, Iterator
+from collections.abc import Container
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -115,17 +115,6 @@ def file_id(path: str) -> tuple[int, int] | None:
     return stat.st_dev, stat.st_ino
 
 
-def document_folders(root: str) -> Iterator[tuple[str, str, int, list[str], list[str]]]:
-    """The store's document folders, ``<Account/Path>/<YYYY>/docs``: each one's path, account, year, folders, and
-    files. The account is the one the path spells, whether or not there is one."""
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
-        parts = os.path.relpath(dirpath, root).split(os.sep)
-        if len(parts) >= 3 and parts[-1] == DOCS and _YEAR.fullmatch(parts[-2]):
-            yield dirpath, ":".join(parts[:-2]), int(parts[-2]), list(dirnames), sorted(filenames)
-            dirnames.clear()
-
-
 def find_unrecorded(
     root: str, recorded: Container[tuple[int, int] | None], opened: dict[str, date], roots: Container[str]
 ):
@@ -137,11 +126,15 @@ def find_unrecorded(
     """
     found: list[data.Document] = []
     skipped: list[tuple[str, str]] = []
-    for dirpath, account, year, dirnames, filenames in document_folders(root):
-        if account.split(":")[0] not in roots:
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+        parts = os.path.relpath(dirpath, root).split(os.sep)
+        if len(parts) < 3 or parts[-1] != DOCS or not _YEAR.fullmatch(parts[-2]) or parts[0] not in roots:
             continue
         skipped += [(os.path.join(dirpath, d), "folders inside a document folder aren't scanned") for d in dirnames]
-        for name in filenames:
+        dirnames.clear()
+        account, year = ":".join(parts[:-2]), int(parts[-2])
+        for name in sorted(filenames):
             path = os.path.join(dirpath, name)
             if name.startswith(".") or file_id(path) in recorded:
                 continue
