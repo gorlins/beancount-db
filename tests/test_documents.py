@@ -45,11 +45,25 @@ def test_periods_are_read_as_fava_reads_them(period):
 
 
 @pytest.mark.parametrize(
+    "period, quarters",
+    [
+        ("2026-H1", "2026-Q1 - 2026-Q2"),
+        ("2026-H2", "2026-Q3 - 2026-Q4"),
+        ("2025-H2 - 2026-H1", "2025-Q3 - 2026-Q2"),
+        ("2025-12 - 2026-H1", "2025-12 - 2026-Q2"),
+    ],
+)
+def test_half_years_are_two_quarters(period, quarters):
+    assert name_period(f"{period}.transactions.ofx") == name_period(f"{quarters}.transactions.ofx") is not None
+
+
+@pytest.mark.parametrize(
     "name",
     [
         "statement.pdf",
         "2026-03-31.statement.pdf",
         "2026-Q5.statement.pdf",
+        "2026-H3.statement.pdf",
         "2026-13.statement.pdf",
         "2026-3-1.statement.pdf",
         "2026-W54.statement.pdf",
@@ -138,6 +152,12 @@ def test_files_in_document_folders_get_directives(ledger):
     assert '2026-03-31 document Assets:Checking "2026/docs/2026-Q1.statement.pdf"' in text
     assert "2026-01-17 document Liabilities:Card" in ledger.read("Liabilities/Card/account.bdb")
     assert ledger.load()[1] == []
+    assert ledger.flush().empty
+
+
+def test_a_half_years_file_is_dated_its_last_day(ledger):
+    ledger.write(f"{DOCS}/2026-H1.transactions.ofx", "h1")
+    assert ledger.flush().recorded == [(f"{DOCS}/2026-H1.transactions.ofx", date(2026, 6, 30))]
     assert ledger.flush().empty
 
 
