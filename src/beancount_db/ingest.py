@@ -28,7 +28,7 @@ from beangulp.importer import Adapter, ImporterProtocol
 
 from . import route
 from .config import Config
-from .documents import NAME_META, document_folders, document_path, name_date, name_period, real, with_period_of
+from .documents import NAME_META, document_folders, document_path, file_id, name_date, name_period, with_period_of
 from .errors import BeancountDbError, IngestError
 from .store import Plan, Store, sha256
 
@@ -463,9 +463,9 @@ def source_files(paths) -> list[str]:
         for dirpath, dirnames, filenames in os.walk(p):
             dirnames.sort()
             out += [os.path.abspath(os.path.join(dirpath, name)) for name in sorted(filenames)]
-    once: dict[str, str] = {}
+    once: dict[object, str] = {}
     for path in out:
-        once.setdefault(real(path), path)
+        once.setdefault(file_id(path) or path, path)
     return list(once.values())
 
 
@@ -638,24 +638,25 @@ def _filed_name_and_date(importer, path: str):
     return name, importer.date(path) or name_date(base) or bg_utils.getmdate(path)
 
 
-def record_documents(result: ImportResult, store: Store, entries, options_map) -> None:
+def record_documents(result: ImportResult, store: Store, entries) -> None:
     """Add a ``document`` directive to ``result`` for each imported file that has none. The flush then files it.
 
     An importer can write the directive itself, by extracting one that points to the file. A file that can't be
     recorded, or that the account already has a copy of, is left where it is and reported.
     """
     everything = [*entries, *result.new_entries]
-    config, commodities = store.ledger_config(everything, options_map)
     opened = {e.account: e.date for e in everything if isinstance(e, data.Open)}
     existing = [e for e in entries if isinstance(e, data.Document)]
-    recorded = {real(e.filename) for e in existing}
+    recorded = {file_id(e.filename) for e in existing}
     copies = {(e.account, sha256(e.filename)): e.filename for e in existing}
     taken: dict[str, str] = {}
     dropped = set()
     for f in result.files:
-        if real(f.source) in recorded:
+        if file_id(f.source) in recorded:
             continue
-        own = next((e for e in f.entries if isinstance(e, data.Document) and real(e.filename) == real(f.source)), None)
+        own = next(
+            (e for e in f.entries if isinstance(e, data.Document) and file_id(e.filename) == file_id(f.source)), None
+        )
         content = sha256(f.source)
         why = target = None
         try:
@@ -674,9 +675,8 @@ def record_documents(result: ImportResult, store: Store, entries, options_map) -
             why = f"the ledger doesn't open {doc.account}"
         elif doc.date < opened[doc.account]:
             why = f"{doc.date} is before {doc.account} was opened"
-        elif config.manage_documents:
-            home = route.key_to_path(route.account_key(doc.account, commodities, config))
-            target = store.abspath(f"{home}/{document_path(doc.date, name)}")
+        elif store.config.manage_documents:
+            target = store.abspath(f"{route.key_to_path(doc.account)}/{document_path(doc.date, name)}")
             if (taken.get(target) or sha256(target) or content) != content:
                 why = f"{_shown(target)} already exists"
         if why is not None:
@@ -691,7 +691,7 @@ def record_documents(result: ImportResult, store: Store, entries, options_map) -
             result.documents.append(doc)
         if target is not None:
             taken[target] = content
-            if real(target) != real(f.source):
+            if file_id(target) != file_id(f.source):
                 result.archived.append((f.path, _shown(target)))
     result.new_entries = [e for e in result.new_entries if id(e) not in dropped]
 
@@ -755,7 +755,7 @@ def import_files(
                 [f"{p}: {err}" for p, err in result.failed],
             )
         if record:
-            record_documents(result, store, entries, options_map)
+            record_documents(result, store, entries)
         plan = None
         if result.new_entries or result.documents or result.replacements:
             plan = store.flush(

@@ -42,7 +42,6 @@ package and a change means a second rewrite:
   left, so a card's folder doesn't show its payments. A liability's history is arguably the better home (see
   [Known limitations](partitions.md#known-limitations)).
 - **Empty lot specs on purchases**, whether `{}` should be written out ([Lots](lots.md), issue 4).
-- **Document name collisions**, whether to fail or add a suffix ([Partitions](partitions.md)).
 - **The two remaining dedup edge cases** ([Deduplication](deduplication.md)).
 
 ## Known issues

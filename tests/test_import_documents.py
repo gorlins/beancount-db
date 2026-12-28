@@ -165,3 +165,13 @@ def test_the_command_files_documents_once(ledger, capsys):
     assert "1 document(s) recorded" in capsys.readouterr().out
     assert run_import(ledger.main, [Dated()], [ledger.root]) == 0
     assert "nothing new to import" in capsys.readouterr().out
+
+
+def test_a_second_download_of_a_period_is_left_for_a_person(ledger):
+    """It differs from the one that's filed, if only in when it was made."""
+    statement(ledger, "in/2026-Q4.card.csv", ROW)
+    run(ledger)
+    src = statement(ledger, "in/2026-Q4.card.csv", ROW, "2026-12-02,-3.00,Cafe,A2")
+    result, _ = run(ledger)
+    assert [e.date for e in result.new_entries] == [date(2026, 12, 2)]  # what's new in it is still imported
+    assert os.path.exists(src) and "already exists" in result.not_archived[0][1]

@@ -5,6 +5,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 import os
+import posixpath
 import re
 from collections import defaultdict
 from contextlib import contextmanager, suppress
@@ -31,7 +32,7 @@ from .canonical import (
 )
 from .config import CONFIG_NAME, Config
 from .dedup import Item, dedup
-from .documents import NAME_META, document_path, find_unrecorded, real
+from .documents import NAME_META, document_path, file_id, find_unrecorded
 from .errors import CanonicalError, FlushError, StoreLocked  # FlushError is re-exported for callers
 from .format import HEADER, render_directive, render_file, render_txn
 from .partition import Layout, Period, discover, normalize, parse_path, partition_path, route
@@ -273,36 +274,18 @@ class Store:
             raise FlushError("new entries don't balance", [_describe(e) for e in unbalanced])
         return list(zip(out, tagged, strict=True))
 
-    def ledger_config(self, entries, options_map) -> tuple[Config, set[str]]:
-        """The configuration resolved against the ledger's options and ``open`` directives, and its commodities."""
-        virtual, part_of, problems = open_settings(entries)
-        if problems:
-            raise FlushError("account settings in open metadata are invalid", problems)
-        config = replace(
-            self.config.for_ledger(options_map),
-            folds={**cash_folds(entries, options_map), **part_of},
-            virtual_opens=virtual,
-        )
-        commodities = set()
-        for e in entries:
-            if isinstance(e, data.Commodity):
-                commodities.add(e.currency)
-            elif isinstance(e, data.Open):
-                commodities.update(e.currencies or ())
-            elif isinstance(e, data.Transaction):
-                commodities.update(c for c in map(posting_currency, e.postings) if c)
-            elif isinstance(e, data.Price):
-                commodities.add(e.currency)
-        return config, commodities
-
     def plan(self, entries, options_map, errors=(), new_entries=(), layout: Layout | None = None) -> Plan:
         """Work out the store's correct content and what has to change on disk. Writes nothing."""
         self.check_errors(errors)
         self.check_loaded(options_map)
         if self.journal.pending:
             raise FlushError("an interrupted flush left a journal; run recovery first")
+        config = self.config.for_ledger(options_map)
         everything = list(entries) + list(new_entries)
-        config, commodities = self.ledger_config(everything, options_map)
+        virtual, part_of, problems = open_settings(everything)
+        if problems:
+            raise FlushError("account settings in open metadata are invalid", problems)
+        config = replace(config, folds={**cash_folds(everything, options_map), **part_of}, virtual_opens=virtual)
         if layout is None:
             layout = normalize(discover(self.root))
         owned = self.owned_files()
@@ -324,6 +307,17 @@ class Store:
                 if isinstance(r, data.Transaction) and r.meta.get("lineno") == lineno:
                     return r
             return None
+
+        commodities = set()
+        for e in list(entries) + list(new_entries):
+            if isinstance(e, data.Commodity):
+                commodities.add(e.currency)
+            elif isinstance(e, data.Open):
+                commodities.update(e.currencies or ())
+            elif isinstance(e, data.Transaction):
+                commodities.update(c for c in map(posting_currency, e.postings) if c)
+            elif isinstance(e, data.Price):
+                commodities.add(e.currency)
 
         recorded, unrecorded = [], []
         if self.config.scan_documents:
@@ -534,7 +528,7 @@ class Store:
         documents = [e for e in entries if isinstance(e, data.Document)]
         opened = {e.account: e.date for e in entries if isinstance(e, data.Open)}
         found, skipped = find_unrecorded(
-            self.root, {real(e.filename) for e in documents}, opened, set(config.account_types)
+            self.root, {file_id(e.filename) for e in documents}, opened, set(config.account_types)
         )
         out = []
         if found and config.drop_duplicates:
@@ -559,10 +553,11 @@ class Store:
             if not isinstance(e, data.Document):
                 continue
             src = e.filename
-            doc_paths[id(item)] = document_path(e.date, item.name or os.path.basename(src))
-            target_rel = f"{rel.rsplit('/', 1)[0]}/{doc_paths[id(item)]}"
+            # In the folder of the directive's own account, even when the directive is in a parent's account file.
+            target_rel = f"{key_to_path(e.account)}/{document_path(e.date, item.name or os.path.basename(src))}"
+            doc_paths[id(item)] = posixpath.relpath(target_rel, posixpath.dirname(rel))
             target_abs = self.abspath(target_rel)
-            if os.path.abspath(src) == target_abs:
+            if os.path.abspath(src) == target_abs or (item.file_hash and file_id(src) == file_id(target_abs)):
                 targets[target_rel] = item.file_hash
                 continue
             if item.file_hash is None:
@@ -570,12 +565,15 @@ class Store:
                 continue
             existing = targets.get(target_rel) or sha256(target_abs)
             if existing is not None and existing != item.file_hash:
-                problems.append(f"{target_rel} already holds a different file than {src}")
+                problems.append(f"{target_rel} already holds a different file than {src}; rename or delete one")
                 continue
             if existing is None:
                 moves.append((src, target_rel))
             targets[target_rel] = item.file_hash
             remove_sources.append(src)
+        # Never remove a file that's also in its place, for this directive or another one.
+        in_place = {file_id(self.abspath(rel)) for rel in targets} - {None}
+        remove_sources = [src for src in remove_sources if file_id(src) not in in_place]
         return moves, remove_sources, doc_paths, set(targets)
 
     # -----------------------------------------------------------------------------------------------------------------
