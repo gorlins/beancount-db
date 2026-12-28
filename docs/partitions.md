@@ -186,8 +186,10 @@ Assets/Checking/Bank/
   first, and its source is removed only after the rest of the changeset is applied.
 - **One file, several directives.** If directives of two accounts point to the same file, each account's folder gets a
   copy of it.
-- **Never overwrite.** If the location already holds a different file, the flush fails. If it holds an identical
-  file, the two directives are duplicates (see [Deduplication](deduplication.md)).
+- **Never overwrite.** If the location already holds a different file, the flush fails and names both, so that a person
+  decides which to rename or delete. Two downloads of one statement can differ only in when they were made, but
+  nothing here can tell that from a real difference. If the location holds an identical file, the two directives are
+  duplicates (see [Deduplication](deduplication.md)).
 - A directive whose file doesn't exist is already a beancount load error, so the flush refuses to run.
 
 #### Finding files
@@ -246,8 +248,3 @@ Half-years are an addition for documents that can't be split. Fava's time filter
 - Each kind of period in a file name gives the same days as Fava's parser, a half-year the same as its two
   quarters, and a mistyped one isn't read as a year.
 - A file in a document folder without a directive gets one, once, and one that can't is reported.
-
-## Open questions
-
-1. **Document name collisions.** Should a name collision with a different file fail the flush (as now) or get a
-   numeric suffix?

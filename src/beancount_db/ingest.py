@@ -23,12 +23,14 @@ from beancount.core.number import MISSING
 from beangulp import archive as bg_archive
 from beangulp import extract as bg_extract
 from beangulp import identify as bg_identify
+from beangulp import utils as bg_utils
 from beangulp.importer import Adapter, ImporterProtocol
 
 from . import route
 from .config import Config
+from .documents import NAME_META, document_path, file_id, name_date, name_period, with_period_of
 from .errors import BeancountDbError, IngestError
-from .store import Plan, Store
+from .store import Plan, Store, sha256
 
 #: Metadata key beangulp marks a duplicate with; its value is the existing entry it duplicates.
 DUPLICATE = bg_extract.DUPLICATE
@@ -403,7 +405,9 @@ class ImportResult:
     replacements: dict[int, object] = field(default_factory=dict)
     #: Directives the ledger already has with a different value, such as a balance with another amount.
     conflicts: list[str] = field(default_factory=list)
-    #: Files moved to the archive (or, in a dry run, that would be), and where to.
+    #: ``document`` directives to add for the imported files.
+    documents: list[data.Document] = field(default_factory=list)
+    #: Files moved to the archive or to the store's document folders (or, in a dry run, that would be), and where to.
     archived: list[tuple[str, str]] = field(default_factory=list)
     #: Files that couldn't be archived, with the reason.
     not_archived: list[tuple[str, str]] = field(default_factory=list)
@@ -427,6 +431,7 @@ class ImportResult:
             out.append(f"{len(self.unidentified)} file(s) no importer identified")
         out.append(
             f"{len(self.files)} file(s) imported: {len(self.new_entries)} new entries, "
+            f"{len(self.documents)} document(s) recorded, "
             f"{sum(f.duplicates for f in self.files)} already in the ledger, {len(self.replacements)} with metadata "
             f"added; {len(self.skipped)} skipped, {len(self.failed)} failed"
         )
@@ -449,7 +454,7 @@ def as_importers(importers) -> list:
 
 
 def source_files(paths) -> list[str]:
-    """Every file under ``paths``, in a stable order. Which ones to import is up to the importers' ``identify``."""
+    """Every file under ``paths``, once, in a stable order. Which to import is up to each importer's ``identify``."""
     out = []
     for p in paths:
         if not os.path.isdir(p):
@@ -458,7 +463,10 @@ def source_files(paths) -> list[str]:
         for dirpath, dirnames, filenames in os.walk(p):
             dirnames.sort()
             out += [os.path.abspath(os.path.join(dirpath, name)) for name in sorted(filenames)]
-    return out
+    once: dict[object, str] = {}
+    for path in out:
+        once.setdefault(file_id(path) or path, path)
+    return list(once.values())
 
 
 def _shown(path: str) -> str:
@@ -616,6 +624,78 @@ def archive_files(result: ImportResult, archive_root: str, *, dry_run: bool = Fa
         result.archived.append((f.path, _shown(dest)))
 
 
+def _filed_name_and_date(importer, path: str):
+    """What to call an imported file's document, and its date: the last day of the period its name starts with, or
+    else what beangulp's ``archive`` uses, except that a date in the name comes before the file's modification time."""
+    base = os.path.basename(path)
+    name = importer.filename(path) or base
+    if "/" in name or os.sep in name:
+        raise ValueError("the importer's file name contains a path separator")
+    name = with_period_of(name, base)
+    period = name_period(name)
+    if period is not None:
+        return name, period.last
+    return name, importer.date(path) or name_date(base) or bg_utils.getmdate(path)
+
+
+def record_documents(result: ImportResult, store: Store, entries) -> None:
+    """Add a ``document`` directive to ``result`` for each imported file that has none. The flush then files it.
+
+    An importer can write the directive itself, by extracting one that points to the file. A file that can't be
+    recorded, or that the account already has a copy of, is left where it is and reported.
+    """
+    everything = [*entries, *result.new_entries]
+    opened = {e.account: e.date for e in everything if isinstance(e, data.Open)}
+    existing = [e for e in entries if isinstance(e, data.Document)]
+    recorded = {file_id(e.filename) for e in existing}
+    copies = {(e.account, sha256(e.filename)): e.filename for e in existing}
+    taken: dict[str, str] = {}
+    dropped = set()
+    for f in result.files:
+        if file_id(f.source) in recorded:
+            continue
+        own = next(
+            (e for e in f.entries if isinstance(e, data.Document) and file_id(e.filename) == file_id(f.source)), None
+        )
+        content = sha256(f.source)
+        why = target = None
+        try:
+            if own is not None:
+                doc, name = own, os.path.basename(f.source)
+            else:
+                name, day = _filed_name_and_date(f.importer_obj, f.source)
+                meta = {**data.new_metadata(f.source, 0), NAME_META: name}
+                doc = data.Document(meta, day, f.account, f.source, data.EMPTY_SET, data.EMPTY_SET)
+        except Exception as exc:  # noqa: BLE001 - importer.filename and importer.date can raise anything
+            result.not_archived.append((f.path, f"{type(exc).__name__}: {exc}"))
+            continue
+        if (doc.account, content) in copies:
+            why = f"the ledger already has a copy, {_shown(copies[doc.account, content])}"
+        elif doc.account not in opened:
+            why = f"the ledger doesn't open {doc.account}"
+        elif doc.date < opened[doc.account]:
+            why = f"{doc.date} is before {doc.account} was opened"
+        elif store.config.manage_documents:
+            target = store.abspath(f"{route.key_to_path(doc.account)}/{document_path(doc.date, name)}")
+            if (taken.get(target) or sha256(target) or content) != content:
+                why = f"{_shown(target)} already exists"
+        if why is not None:
+            result.not_archived.append((f.path, why))
+            if own is not None:
+                dropped.add(id(own))
+                f.entries = [e for e in f.entries if e is not own]
+                f.new -= 1
+            continue
+        copies[doc.account, content] = target or f.source
+        if own is None:
+            result.documents.append(doc)
+        if target is not None:
+            taken[target] = content
+            if file_id(target) != file_id(f.source):
+                result.archived.append((f.path, _shown(target)))
+    result.new_entries = [e for e in result.new_entries if id(e) not in dropped]
+
+
 def import_files(
     store: Store,
     entries,
@@ -634,22 +714,39 @@ def import_files(
     dry_run: bool = False,
     log=None,
 ) -> tuple[ImportResult, Plan | None]:
-    """Import ``sources`` (default: the archive root) into the store, and flush.
+    """Import ``sources`` into the store, and flush.
 
     ``importers`` is a list of importers or a ``beangulp.Ingest``, whose hooks are used unless ``hooks`` is given.
-    Refuses to start on a ledger that wouldn't flush, and flushes nothing when a file fails unless ``keep_going``.
-    With ``archive``, moves each imported file under ``archive_root`` (default: the store root), as beangulp's
-    ``archive`` does, once the flush has succeeded. Returns the import result and the flush plan, or no plan when
-    there was nothing new.
+    With no ``sources``, it reimports the files the ledger's ``document`` directives point to, or, with the
+    ``import_documents`` setting off, the archive root. Refuses to start on a ledger that wouldn't flush, and flushes
+    nothing when a file fails unless ``keep_going``.
+
+    With the ``import_documents`` setting on, the flush also records each imported file with a ``document`` directive
+    and files it (see :func:`record_documents`). With it off, ``archive`` moves each imported file under
+    ``archive_root`` (default: the store root) once the flush has succeeded, as beangulp's ``archive`` does.
+
+    Returns the import result and the flush plan, or no plan when there was nothing new.
     """
     if hooks is None:
         hooks = importers.hooks if isinstance(importers, beangulp.Ingest) else ()
     archive_root = archive_root or store.root
+    record = store.config.import_documents
+    if archive and record and not store.config.manage_documents:
+        raise IngestError("archiving would move files that new directives point to; turn on manage_documents instead")
+    if not sources and record:
+        # The directive says which year a file belongs to, better than its name does.
+        documents = [e for e in entries if isinstance(e, data.Document)]
+        sources = [e.filename for e in documents if not year or e.date.isoformat().startswith(str(year))]
+        year = None
+        if not documents and log:
+            log("the ledger has no document directives to reimport from; name the files or folders to import")
+    elif not sources:
+        sources = [archive_root]
     store.check_errors(errors)  # before a long extraction, not after
     with store.lock():
         result = extract_new(
             importers,
-            sources or [archive_root],
+            sources,
             entries,
             hooks,
             config=store.config,
@@ -665,12 +762,18 @@ def import_files(
                 f"{len(result.failed)} file(s) failed to import; nothing was written",
                 [f"{p}: {err}" for p, err in result.failed],
             )
+        if record:
+            record_documents(result, store, entries)
         plan = None
-        if result.new_entries or result.replacements:
+        if result.new_entries or result.documents or result.replacements:
             plan = store.flush(
-                result.apply_to(entries), options_map, errors, new_entries=result.new_entries, dry_run=dry_run
+                result.apply_to(entries),
+                options_map,
+                errors,
+                new_entries=[*result.new_entries, *result.documents],
+                dry_run=dry_run,
             )
-        if archive:
+        if archive and not record:
             archive_files(result, archive_root, dry_run=dry_run)
         if log:
             log(result.summary())
@@ -763,15 +866,19 @@ def new_errors(before, after) -> list[str]:
 )
 @click.option("--root", type=click.Path(file_okay=False), help="Store root (default: the ledger's directory).")
 @click.option("--account", "-a", help="Only import files whose importer's account is this one or under it.")
-@click.option("--year", "-y", help="Only import files whose name starts with this year.")
+@click.option("--year", "-y", help="Only import files whose name, or document directive's date, starts with this year.")
 @click.option("--fill-metadata/--no-fill-metadata", default=True, help="Add new metadata keys to matched entries.")
 @click.option("--keep-going", "-k", is_flag=True, help="Flush the files that worked when some fail.")
-@click.option("--archive", is_flag=True, help="Move imported files into the archive, as the archive command does.")
+@click.option(
+    "--archive",
+    is_flag=True,
+    help="Move imported files into the archive, as the archive command does (when import_documents is off).",
+)
 @click.option(
     "--archive-root",
     type=click.Path(file_okay=False),
-    help="Where documents are archived, and what to import by default (default: the script's archive_root, or the "
-    "store root).",
+    help="With import_documents off, where documents are archived, and what to import by default (default: the "
+    "script's archive_root, or the store root).",
 )
 @click.option("--dry-run", "-n", is_flag=True, help="Print the plan and stop.")
 @click.pass_obj
@@ -780,8 +887,9 @@ def _import_command(
 ):
     """Import documents into the ledger's store.
 
-    Walk the SRC files and directories (default: the archive root), extract entries with the configured importers,
-    leave out the ones the ledger already has, run the hooks, and flush the rest into the store.
+    Walk the SRC files and directories (default: the files the ledger's document directives point to), extract entries
+    with the configured importers, leave out the ones the ledger already has, run the hooks, and flush the rest into the
+    store.
     """
     ledger = ledger or getattr(ingest, "ledger", None)
     if not ledger:

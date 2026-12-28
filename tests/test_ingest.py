@@ -20,6 +20,8 @@ from .importers import Broken, CardCSV
 @pytest.fixture(autouse=True)
 def empty_store(ledger):
     ledger.write("db.bdb", "")
+    # Most of these import the same files again, so they stay put. test_import_documents.py covers filing them.
+    ledger.write("beancount-db.toml", 'virtual_accounts = ["Assets:Z"]\nimport_documents = false\n')
 
 
 def statement(ledger, rel, rows, header="date,amount,payee,fitid"):
@@ -119,7 +121,10 @@ def test_float_noise_in_a_balance_isnt_a_conflict(ledger):
 
 
 def ids_on(ledger):
-    ledger.write("beancount-db.toml", 'virtual_accounts = ["Assets:Z"]\nimport_id_keys = ["fitid", "plaid_id"]\n')
+    ledger.write(
+        "beancount-db.toml",
+        'virtual_accounts = ["Assets:Z"]\nimport_documents = false\nimport_id_keys = ["fitid", "plaid_id"]\n',
+    )
 
 
 def test_id_keys_match_across_dates_and_amounts(ledger):

@@ -9,7 +9,7 @@ and a credit card.
 | `importers.py` | A minimal beangulp importer for those CSVs, with a made-up payee-to-category map. |
 | `import.py` | The import script: `beancount_db.ingest.StoreIngest`, which is `beangulp.Ingest` plus an `import` command. |
 | `ledger/main.beancount` | The ledger's root file. It includes the hand-written `accounts.beancount` and the store's index, `db.bdb`. |
-| `ledger/beancount-db.toml` | The standard configuration from `bean-db config`, with `import_id_keys = ["fitid"]`. |
+| `ledger/beancount-db.toml` | The standard configuration from `bean-db config`, with `import_id_keys = ["fitid"]`, and `import_documents = false` so the statements stay in `statements/` to import again. |
 | `ledger/Assets/`, `ledger/Liabilities/` | The store: one file per account and month, written by beancount-db. |
 
 From this folder, with beancount-db installed with its `import` extra:

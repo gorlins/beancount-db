@@ -117,7 +117,7 @@ from refusing broken loads, verifying before writing, and applying atomically, w
 | [Roadmap](docs/roadmap.md)                    | Adopting it, decisions before 1.0, known issues, and testing              |
 | [Future enhancements](docs/future.md)         | Ideas not planned yet: canonical-form versions, transaction types, and more |
 
-Each document ends with its own open questions. Cross-cutting decisions and known issues are in the
+Most documents end with their own open questions. Cross-cutting decisions and known issues are in the
 [roadmap](docs/roadmap.md), and ideas for later in [Future enhancements](docs/future.md).
 
 ## Architecture

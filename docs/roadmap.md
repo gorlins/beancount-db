@@ -14,7 +14,7 @@ Implemented, with tests on fixture ledgers, and in use on a real ledger:
 - `flush`, `compact`, `split`, `check` (with `--converge`), `sign`, and `config`; each writing command takes
   `--dry-run` and `--sign`
 - `import` with beangulp importers and hooks, as a `bean-db` command and as a command added to a beangulp
-  script (see [Importing](importing.md))
+  script, which files each source file as a document (see [Importing](importing.md))
 
 ## Adopting beancount-db in an existing ledger
 
@@ -42,7 +42,6 @@ package and a change means a second rewrite:
   left, so a card's folder doesn't show its payments. A liability's history is arguably the better home (see
   [Known limitations](partitions.md#known-limitations)).
 - **Empty lot specs on purchases**, whether `{}` should be written out ([Lots](lots.md), issue 4).
-- **Document name collisions**, whether to fail or add a suffix ([Partitions](partitions.md)).
 - **The two remaining dedup edge cases** ([Deduplication](deduplication.md)).
 
 ## Known issues

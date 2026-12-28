@@ -113,3 +113,8 @@ ignorable_errors = ["BalanceError"]
 # statement's account, is that posting, whatever its date or amount. A line that matches a posting with another value
 # for the same key is an error.
 import_id_keys = ["fitid"]
+
+# When importing, record each source file with a `document` directive, unless it has one. With `manage_documents` on,
+# that also files it at `<account>/<YYYY>/docs/`, so `--archive` isn't needed.
+# Standard: true. Least disruptive: false.
+import_documents = false

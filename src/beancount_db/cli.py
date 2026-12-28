@@ -275,10 +275,10 @@ def main(argv=None) -> int:
         nargs="+",
         action="extend",
         metavar="PATH",
-        help="files and folders to import (default: the archive root)",
+        help="files and folders to import (default: the files the ledger's document directives point to)",
     )
     imp.add_argument("--account", "-a", help="only files whose importer's account is this one or under it")
-    imp.add_argument("--year", "-y", help="only files whose name starts with this year")
+    imp.add_argument("--year", "-y", help="only files whose name, or document directive's date, starts with this year")
     imp.add_argument(
         "--fill-metadata",
         action=argparse.BooleanOptionalAction,
@@ -287,13 +287,15 @@ def main(argv=None) -> int:
     )
     imp.add_argument("--keep-going", "-k", action="store_true", help="flush the files that worked when some fail")
     imp.add_argument(
-        "--archive", action="store_true", help="move imported files into the archive, as beangulp's archive does"
+        "--archive",
+        action="store_true",
+        help="move imported files into the archive, as beangulp's archive does (when import_documents is off)",
     )
     imp.add_argument(
         "--archive-root",
         metavar="DIR",
-        help="where documents are archived, and what to import by default (default: the ingest's archive_root, or "
-        "the store root)",
+        help="with import_documents off, where documents are archived, and what to import by default (default: the "
+        "ingest's archive_root, or the store root)",
     )
     imp.add_argument("--dry-run", "-n", action="store_true", help="print the plan and stop")
     imp.set_defaults(func=cmd_import)

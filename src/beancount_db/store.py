@@ -32,7 +32,7 @@ from .canonical import (
 )
 from .config import CONFIG_NAME, Config
 from .dedup import Item, dedup
-from .documents import document_path, file_id, find_unrecorded
+from .documents import NAME_META, document_path, file_id, find_unrecorded
 from .errors import CanonicalError, FlushError, StoreLocked  # FlushError is re-exported for callers
 from .format import HEADER, render_directive, render_file, render_txn
 from .partition import Layout, Period, discover, normalize, parse_path, partition_path, route
@@ -356,6 +356,7 @@ class Store:
                     item = Item(c)
                     if isinstance(c, data.Document):
                         item.file_hash = sha256(c.filename)
+                        item.name = meta.get(NAME_META)
                 elif isinstance(entry, data.Price):
                     c = canonical_directive(entry, config)
                     rel = f"prices/{c.currency}/{c.date.year}.{c.currency}.bdb"
@@ -553,7 +554,7 @@ class Store:
                 continue
             src = e.filename
             # In the folder of the directive's own account, even when the directive is in a parent's account file.
-            target_rel = f"{key_to_path(e.account)}/{document_path(e.date, os.path.basename(src))}"
+            target_rel = f"{key_to_path(e.account)}/{document_path(e.date, item.name or os.path.basename(src))}"
             doc_paths[id(item)] = posixpath.relpath(target_rel, posixpath.dirname(rel))
             target_abs = self.abspath(target_rel)
             if os.path.abspath(src) == target_abs or (item.file_hash and file_id(src) == file_id(target_abs)):
@@ -564,7 +565,7 @@ class Store:
                 continue
             existing = targets.get(target_rel) or sha256(target_abs)
             if existing is not None and existing != item.file_hash:
-                problems.append(f"{target_rel} already holds a different file than {src}")
+                problems.append(f"{target_rel} already holds a different file than {src}; rename or delete one")
                 continue
             if existing is None:
                 moves.append((src, target_rel))

@@ -16,6 +16,9 @@ from .partition import parse_filename
 #: The folder in each of an account's year folders that holds its documents: ``Assets/Bank/2026/docs/``.
 DOCS = "docs"
 
+#: Private metadata with the name to file a new document under, when that isn't its file's own.
+NAME_META = "__bdb_name__"
+
 _PART = r"\d{4}(?:-(?:\d{2}-\d{2}|\d{2}|H[12]|Q[1-4]|W\d{2}))?"
 #: A period, or a range between two, at the start of a file name. What follows can't be more of a date, so that a
 #: mistyped one (``2026-Q5``, ``2026-3-1``) isn't read as the year it starts with.
@@ -81,6 +84,13 @@ def name_period(name: str, years: Container[int] = ()) -> Days | None:
         return _parse(first)
     except ValueError:
         return None
+
+
+def with_period_of(name: str, source: str) -> str:
+    """``name``, with the period that ``source`` starts with in front when ``name`` has none."""
+    if name_period(name) is not None or name_period(source) is None:
+        return name
+    return f"{_PERIOD.match(source)[0]}.{name}"
 
 
 def document_path(day: date, name: str) -> str:
