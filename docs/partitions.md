@@ -217,10 +217,11 @@ so it can't see files in year folders, and it doesn't read periods.
 
 #### Periods in file names
 
-Periods are written as in [Fava](https://github.com/beancount/fava)'s time filter:
+Periods are written as in [Fava](https://github.com/beancount/fava)'s time filter, plus half-years:
 
 | Name starts with          | Example                                      | Last day   |
 |---------------------------|----------------------------------------------|------------|
+| a half-year               | `2026-H1.transactions.ofx`                   | 2026-06-30 |
 | a quarter                 | `2026-Q1.statement.pdf`                      | 2026-03-31 |
 | a month                   | `2026-02.statement.pdf`                      | 2026-02-28 |
 | an ISO week               | `2026-W05.timesheet.pdf`                     | 2026-02-01 |
@@ -230,7 +231,10 @@ Periods are written as in [Fava](https://github.com/beancount/fava)'s time filte
 A name can start with a number that isn't a year (`1099.form.pdf`), so a year alone only counts in that year's folder,
 or on a directive dated in that year or the next. Fiscal years (`FY2026`) aren't read, since when they end is a Fava
 option. The code uses beancount-db's own partition periods rather than Fava's parser, because the core doesn't depend
-on Fava; a test checks that the two agree.
+on Fava; a test checks that the two agree on the periods Fava has.
+
+Half-years are an addition for documents that can't be split. Fava's time filter doesn't read them (there, `2026-H1` is
+`2026-Q1 - 2026-Q2`), and a transaction file's partition is still a month, a quarter, or a year.
 
 ## Tests
 
@@ -241,5 +245,6 @@ on Fava; a test checks that the two agree.
 - Compaction output equals routing the entries there from the start, and `split` reverses it.
 - A document directive pointing outside the store has its file moved to its location and its path rewritten, and a
   collision with a different file fails the flush.
-- Each kind of period in a file name gives the same days as Fava's parser, and a mistyped one isn't read as a year.
+- Each kind of period in a file name gives the same days as Fava's parser, a half-year the same as its two
+  quarters, and a mistyped one isn't read as a year.
 - A file in a document folder without a directive gets one, once, and one that can't is reported.

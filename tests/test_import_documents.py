@@ -86,10 +86,11 @@ def test_reimporting_without_documents_says_so(ledger, capsys):
     assert "no document directives to reimport from" in capsys.readouterr().out
 
 
-def test_a_file_named_for_a_period_is_dated_by_it_and_keeps_it(ledger):
-    statement(ledger, "in/2026-Q4.card.csv", ROW)
+@pytest.mark.parametrize("period, day", [("2026-Q4", "2026-12-31"), ("2026-H1", "2026-06-30")])
+def test_a_file_named_for_a_period_is_dated_by_it_and_keeps_it(ledger, period, day):
+    statement(ledger, f"in/{period}.card.csv", ROW)
     run(ledger)
-    assert '2026-12-31 document Liabilities:Card "2026/docs/2026-Q4.bank.card.csv"' in account_file(ledger)
+    assert f'{day} document Liabilities:Card "2026/docs/{period}.bank.card.csv"' in account_file(ledger)
     assert ledger.flush().empty
 
 
