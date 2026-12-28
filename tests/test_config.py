@@ -156,9 +156,22 @@ def test_documents_left_in_place(ledger, tmp_path_factory):
     outside = tmp_path_factory.mktemp("downloads") / "statement.pdf"
     outside.write_bytes(b"%PDF")
     configure(ledger, "manage_documents = false\n")
-    text = flushed(ledger, f'2026-11-30 document Assets:Checking "{outside}"\n', "Assets/Checking/account.bdb")
+    text = flushed(ledger, f'2026-11-30 document Assets:Checking "{outside}"\n', "Assets/Checking/2026/2026-11.bdb")
     assert outside.exists()
-    assert f'"{os.path.relpath(outside, os.path.join(ledger.root, "Assets/Checking"))}"' in text
+    assert f'"{os.path.relpath(outside, os.path.join(ledger.root, "Assets/Checking/2026"))}"' in text
+
+
+def test_document_directives_in_the_account_file(ledger):
+    configure(ledger, 'document_directives = "account-file"\n')
+    ledger.write("Assets/Checking/2026/docs/2026-Q3.statement.pdf", "q3")
+    ledger.write("db.bdb", "")
+    ledger.flush()
+    assert '"2026/docs/2026-Q3.statement.pdf"' in ledger.read("Assets/Checking/account.bdb")
+    assert not ledger.exists("Assets/Checking/2026/2026-09.bdb")
+    configure(ledger, "")  # and turning it back moves them
+    ledger.flush()
+    assert '"docs/2026-Q3.statement.pdf"' in ledger.read("Assets/Checking/2026/2026-09.bdb")
+    assert not ledger.exists("Assets/Checking/account.bdb") and ledger.flush().empty
 
 
 def test_duplicates_kept(ledger):

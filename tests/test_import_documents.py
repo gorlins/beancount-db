@@ -45,8 +45,8 @@ def run(ledger, sources=("in",), importer=None, **kw):
     return import_files(ledger.store(), entries, options_map, errors, [importer or Dated()], paths, **kw)
 
 
-def account_file(ledger):
-    return ledger.read("Liabilities/Card/account.bdb")
+def stored(ledger, month):
+    return ledger.read(f"Liabilities/Card/2026/2026-{month}.bdb")
 
 
 def test_an_imported_file_is_recorded_and_filed(ledger):
@@ -54,8 +54,8 @@ def test_an_imported_file_is_recorded_and_filed(ledger):
     result, plan = run(ledger)
     assert len(result.new_entries) == 1 and len(result.documents) == 1 and len(result.archived) == 1
     assert not os.path.exists(src) and ledger.exists(f"{DOCS}/2026-11-30.bank.card.csv")
-    text = account_file(ledger)
-    assert '2026-11-30 document Liabilities:Card "2026/docs/2026-11-30.bank.card.csv"' in text
+    text = stored(ledger, 11)
+    assert '2026-11-30 document Liabilities:Card "docs/2026-11-30.bank.card.csv"' in text
     assert "__" not in text and "filename" not in text
     assert ledger.load()[1] == [] and ledger.flush().empty
 
@@ -90,7 +90,7 @@ def test_reimporting_without_documents_says_so(ledger, capsys):
 def test_a_file_named_for_a_period_is_dated_by_it_and_keeps_it(ledger, period, day):
     statement(ledger, f"in/{period}.card.csv", ROW)
     run(ledger)
-    assert f'{day} document Liabilities:Card "2026/docs/{period}.bank.card.csv"' in account_file(ledger)
+    assert f'{day} document Liabilities:Card "docs/{period}.bank.card.csv"' in stored(ledger, day[5:7])
     assert ledger.flush().empty
 
 
@@ -121,9 +121,9 @@ def test_an_importers_own_document_is_used(ledger):
     statement(ledger, "in/nov.card.csv", ROW)
     result, _ = run(ledger, importer=WritesItsOwn())
     assert result.documents == []
-    text = account_file(ledger)
+    text = stored(ledger, 12)
     assert text.count(" document ") == 1
-    assert '2026-12-01 document Liabilities:Card "2026/docs/2026-12-01.nov.card.csv"\n  period: "2026-11"' in text
+    assert '2026-12-01 document Liabilities:Card "docs/2026-12-01.nov.card.csv"\n  period: "2026-11"' in text
     statement(ledger, "in/again.card.csv", ROW)  # the same contents, downloaded again
     result, plan = run(ledger, importer=WritesItsOwn())
     assert plan is None and "already has a copy" in result.not_archived[0][1]
@@ -171,7 +171,7 @@ def test_unmanaged_documents_are_recorded_where_they_are(ledger):
     ledger.write("beancount-db.toml", "manage_documents = false\n")
     src = statement(ledger, "in/nov.card.csv", ROW)
     run(ledger)
-    assert os.path.exists(src) and 'document Liabilities:Card "../../in/nov.card.csv"' in account_file(ledger)
+    assert os.path.exists(src) and 'document Liabilities:Card "../../../in/nov.card.csv"' in stored(ledger, 11)
     with pytest.raises(IngestError, match="archiving would move"):
         run(ledger, archive=True)
 

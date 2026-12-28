@@ -121,6 +121,7 @@ class Plan:
     recorded: list[tuple[str, date]]
     #: Files in document folders that have no directive and can't be given one: (store-relative path, reason).
     unrecorded: list[tuple[str, str]]
+    #: Transactions in each partition, by account folder. A partition can hold only documents, and then has none.
     counts: dict[str, dict[Period, int]]
     #: Canonical transactions by id, with the input entries they came from.
     sources: dict[str, data.Transaction] = field(default_factory=dict)
@@ -352,7 +353,11 @@ class Store:
                     item = Item(c, source=entry)
                 elif isinstance(entry, _ACCOUNT_TYPES):
                     c = canonical_directive(entry, config)
-                    rel = f"{key_to_path(account_key(c.account, commodities, config))}/{config.account_file}"
+                    key = key_to_path(account_key(c.account, commodities, config))
+                    if isinstance(c, data.Document) and config.document_directives == "partition":
+                        rel = partition_path(key, route(layout, key, c.date))
+                    else:
+                        rel = f"{key}/{config.account_file}"
                     item = Item(c)
                     if isinstance(c, data.Document):
                         item.file_hash = sha256(c.filename)
@@ -425,13 +430,15 @@ class Store:
         for rel, file_items in sorted(by_file.items()):
             file_items.sort(key=lambda i: sort_key(i.entry, i.rendered))
             rendered[rel] = render_file([i.rendered for i in file_items], config)
+            partition = parse_path(rel)
+            if partition is not None:
+                key, period = partition
+                counts[key][period] = sum(isinstance(i.entry, CTxn) for i in file_items)
             for i in file_items:
                 if isinstance(i.entry, CTxn):
                     k = txn_key(i.entry.meta, i.rendered)
                     canonical_text[k] = i.rendered
                     sources[k] = i.source
-                    key, period = parse_path(rel)
-                    counts[key][period] += 1
         rendered[self.index] = HEADER + "".join(
             f'include "{rel}"\n' for rel in sorted(rendered, key=lambda r: index_order(r, config.account_file))
         )
@@ -553,7 +560,7 @@ class Store:
             if not isinstance(e, data.Document):
                 continue
             src = e.filename
-            # In the folder of the directive's own account, even when the directive is in a parent's account file.
+            # In the folder of the directive's own account, even when the directive is in a parent's file.
             target_rel = f"{key_to_path(e.account)}/{document_path(e.date, item.name or os.path.basename(src))}"
             doc_paths[id(item)] = posixpath.relpath(target_rel, posixpath.dirname(rel))
             target_abs = self.abspath(target_rel)

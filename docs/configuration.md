@@ -56,8 +56,9 @@ Any order works, since every switch is independent. One that keeps each commit s
 | 9 | `sort_metadata` | metadata lines reordered |
 | 10 | `tags_and_links` | tags and links move off the header line |
 | 11 | `manage_documents` | document files move into `<YYYY>/docs/` folders, and their directives change paths |
-| 12 | `scan_documents` | a `document` directive added for each file in those folders without one |
-| 13 | `import_documents` | none until the next import, which files its source files and adds their directives |
+| 12 | `document_directives` | `document` directives move from `account.bdb` into the files for their dates |
+| 13 | `scan_documents` | a `document` directive added for each file in those folders without one |
+| 14 | `import_documents` | none until the next import, which files its source files and adds their directives |
 
 A switch can be turned back off at any time, and the next flush rewrites what it affects.
 
@@ -86,6 +87,7 @@ These switches change where things are stored, or what flush cleans up. See [Par
 | Setting | Standard | Least disruptive | What it does |
 |---|---|---|---|
 | `manage_documents` | `true` | `false` | Move the files `document` directives point to into the store, at `<account>/<YYYY>/docs/`. When off, files stay where they are and directives point to them with a relative path. |
+| `document_directives` | `"partition"` | `"account-file"` | Where `document` directives go: `partition` puts each in the file that holds its account's transactions for its date; `account-file` puts them with the account's other directives (see `account_file`). |
 | `scan_documents` | `true` | `false` | Add a `document` directive for each file in an account's `<YYYY>/docs/` folders that has none, dated by the date its name starts with, or the last day of the period it starts with (`2026-Q1.statement.pdf`). See [Finding files](partitions.md#finding-files). |
 | `drop_duplicates` | `true` | `false` | Drop provable duplicates (identical balances, prices, notes, and documents) and fail on look-alikes. When off, duplicates are kept and look-alikes aren't checked. |
 | `remove_empty_folders` | `true` | `false` | Remove folders under the store root that a flush leaves with no files. |
@@ -101,7 +103,7 @@ These describe the ledger rather than an opinion, so both profiles keep whatever
 | `precision` | `{}` | Decimal places per commodity, for example `{ USD = 2 }`. Overrides the precision inferred from the ledger (the most common number of decimals for each commodity). |
 | `currency_column` | `76` | The column (counting from 1) where the currency of every amount starts. |
 | `index` | `"db.bdb"` | The index file that includes every store file, relative to the store root. |
-| `account_file` | `"account.bdb"` | The file in each account's folder that holds the account's own directives: open, close, balance, pad, note, and document. Changing it moves them to files of the new name on the next flush. |
+| `account_file` | `"account.bdb"` | The file in each account's folder that holds the account's own directives: open, close, balance, pad, and note, and document too if `document_directives` says so. Changing it moves them to files of the new name on the next flush. |
 
 ### Compaction
 

@@ -75,7 +75,7 @@ from refusing broken loads, verifying before writing, and applying atomically, w
 | Term          | Meaning                                                                                              |
 |---------------|------------------------------------------------------------------------------------------------------|
 | **store**     | A directory of `.bdb` files plus an index file (`db.bdb`) that `include`s them all.                  |
-| **partition** | One file holding the transactions for one routing key over one period: a month, a quarter, or a year. |
+| **partition** | One file holding the transactions and documents for one routing key over one period: a month, a quarter, or a year. |
 | **route**     | Where an entry belongs: its routing key (usually its main account) plus the period covering its date. |
 | **canonical** | The single correct rendering of an entry, defined in [Canonical form](docs/canonical-form.md).        |
 | **flush**     | Render the whole ledger canonically, verify it, and write the files that differ.                     |

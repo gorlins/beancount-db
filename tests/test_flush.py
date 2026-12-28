@@ -5,6 +5,7 @@ import pytest
 from beancount.core import data
 from beancount.parser import parser
 
+from beancount_db import cli
 from beancount_db import store as store_mod
 from beancount_db.partition import Period, apply_changes, plan_compaction
 from beancount_db.store import FlushError
@@ -497,7 +498,7 @@ def test_document_file_is_moved_into_the_store(ledger, tmp_path_factory):
     ledger.flush()
     assert ledger.exists("Assets/Checking/2026/docs/2026-11-30.statement.pdf")
     assert not outside.exists()
-    assert 'document Assets:Checking "2026/docs/2026-11-30.statement.pdf"' in ledger.read("Assets/Checking/account.bdb")
+    assert 'document Assets:Checking "docs/2026-11-30.statement.pdf"' in ledger.read("Assets/Checking/2026/2026-11.bdb")
     assert ledger.flush().empty
 
 
@@ -530,6 +531,27 @@ def test_compaction_merges_old_months(ledger):
     ledger.flush(layout=apply_changes(plan.layout, changes))
     assert ledger.exists("Liabilities/Card/2019/2019.bdb")
     assert not ledger.exists("Liabilities/Card/2019/2019-01.bdb")
+    assert ledger.flush().empty
+
+
+def test_compaction_merges_documents_with_the_transactions(ledger):
+    """Files that hold only documents are merged too, or they'd overlap the file for the year."""
+    docs = "Liabilities/Card/2019/docs"
+    for month in (1, 4, 5):
+        ledger.write(f"{docs}/2019-{month:02d}.statement.pdf", str(month))
+    inbox(
+        ledger,
+        '2019-01-05 * "Fee"\n  id: "a"\n  Liabilities:Card  -1 USD\n  Expenses:Fees\n\n'
+        '2019-02-05 * "Fee"\n  id: "b"\n  Liabilities:Card  -1 USD\n  Expenses:Fees\n',
+    )
+    ledger.flush()
+    assert '"docs/2019-04.statement.pdf"' in ledger.read("Liabilities/Card/2019/2019-04.bdb")
+    assert cli.main(["compact", ledger.main]) == 0
+    assert ledger.files_under("Liabilities/Card/2019") == [
+        "Liabilities/Card/2019/2019.bdb",
+        *(f"{docs}/2019-{month:02d}.statement.pdf" for month in (1, 4, 5)),
+    ]
+    assert ledger.read("Liabilities/Card/2019/2019.bdb").count(" document ") == 3
     assert ledger.flush().empty
 
 

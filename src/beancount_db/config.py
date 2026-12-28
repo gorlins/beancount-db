@@ -31,6 +31,7 @@ CHOICES = {
     "posting_order": ("canonical", "as-written"),
     "elision": ("canonical", "as-written"),
     "cost_form": ("total", "as-written"),
+    "document_directives": ("partition", "account-file"),
 }
 
 
@@ -108,6 +109,13 @@ class Config:
         LAYOUT,
         gentle=False,
     )
+    document_directives: str = _setting(
+        "partition",
+        "Where `document` directives go: 'partition' puts each in the file that holds its account's transactions for "
+        "its date; 'account-file' puts them with the account's other directives (see `account_file`).",
+        LAYOUT,
+        gentle="account-file",
+    )
     scan_documents: bool = _setting(
         True,
         "Add a `document` directive for each file in an account's `<YYYY>/docs/` folders that has none, dated by the "
@@ -156,8 +164,9 @@ class Config:
     )
     account_file: str = _setting(
         "account.bdb",
-        "The file in each account's folder that holds the account's own directives: open, close, balance, pad, note, "
-        "and document. Changing it moves them to files of the new name on the next flush.",
+        "The file in each account's folder that holds the account's own directives: open, close, balance, pad, and "
+        "note, and document too if `document_directives` says so. Changing it moves them to files of the new name on "
+        "the next flush.",
         LEDGER,
     )
 
