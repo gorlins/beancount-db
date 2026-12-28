@@ -354,7 +354,7 @@ class Store:
                 elif isinstance(entry, _ACCOUNT_TYPES):
                     c = canonical_directive(entry, config)
                     key = key_to_path(account_key(c.account, commodities, config))
-                    if isinstance(c, data.Document) and config.document_directives == "partition":
+                    if isinstance(c, data.Document):
                         rel = partition_path(key, route(layout, key, c.date))
                     else:
                         rel = f"{key}/{config.account_file}"

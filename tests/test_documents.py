@@ -169,6 +169,16 @@ def test_a_document_goes_to_the_file_that_covers_its_date(ledger):
     assert not ledger.exists(f"{YEAR}/2026-03.bdb") and ledger.flush().empty
 
 
+def test_directives_in_the_account_file_move_to_the_files_for_their_dates(ledger):
+    ledger.write(f"{DOCS}/2026-Q3.statement.pdf", "q3")
+    account_file = "Assets/Checking/account.bdb"
+    ledger.write(account_file, '2026-09-30 document Assets:Checking "2026/docs/2026-Q3.statement.pdf"\n')
+    ledger.write("db.bdb", f'include "{account_file}"\n')
+    ledger.flush()
+    assert '"docs/2026-Q3.statement.pdf"' in ledger.read(f"{YEAR}/2026-09.bdb")
+    assert not ledger.exists(account_file) and ledger.flush().empty
+
+
 def test_a_file_in_the_wrong_years_folder_moves(ledger):
     ledger.write(f"{DOCS}/2025-Q4.statement.pdf", "q4")
     ledger.flush()

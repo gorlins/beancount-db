@@ -142,8 +142,7 @@ next to its partitions, and prices get one file per currency and year:
 | Synthetic (e.g. `P`)                        | unrouted                                                   |
 
 A document's partition is the one that covers its date, or a new monthly one, so a month can have a file that holds
-only documents. `compact` merges those like any other. With `document_directives = "account-file"`, they go in
-`account.bdb` instead.
+only documents. `compact` merges those like any other.
 
 Entries whose source file isn't in the store (for example a hand-written `.beancount` file) are unrouted, so a flush
 never moves or duplicates them.
