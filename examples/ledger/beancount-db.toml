@@ -49,11 +49,6 @@ pad_precision = true
 # Standard: true. Least disruptive: false.
 manage_documents = true
 
-# Where `document` directives go: 'partition' puts each in the file that holds its account's transactions for its
-# date; 'account-file' puts them with the account's other directives (see `account_file`).
-# Standard: "partition". Least disruptive: "account-file".
-document_directives = "partition"
-
 # Add a `document` directive for each file in an account's `<YYYY>/docs/` folders that has none, dated by the date its
 # name starts with, or the last day of the period it starts with (`2026-Q1.statement.pdf`).
 # Standard: true. Least disruptive: false.
@@ -90,8 +85,8 @@ currency_column = 76
 # The index file that includes every store file, relative to the store root.
 index = "db.bdb"
 
-# The file in each account's folder that holds the account's own directives: open, close, balance, pad, and note, and
-# document too if `document_directives` says so. Changing it moves them to files of the new name on the next flush.
+# The file in each account's folder that holds the account's own directives: open, close, balance, pad, and note.
+# Changing it moves them to files of the new name on the next flush.
 account_file = "account.bdb"
 
 # --- Compaction ---
