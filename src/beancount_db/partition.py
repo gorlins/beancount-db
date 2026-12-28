@@ -208,9 +208,8 @@ def plan_compaction(counts: dict[str, dict[Period, int]], today: date, config: C
     changes = []
     for key in sorted(counts):
         by_year: dict[int, dict[Period, int]] = defaultdict(dict)
-        for p, n in counts[key].items():
-            if n:
-                by_year[p.year][p] = n
+        for p, n in counts[key].items():  # including those with no transactions, which can hold documents
+            by_year[p.year][p] = n
         for year, parts in sorted(by_year.items()):
             if year >= today.year:
                 continue

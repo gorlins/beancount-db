@@ -85,8 +85,8 @@ currency_column = 76
 # The index file that includes every store file, relative to the store root.
 index = "db.bdb"
 
-# The file in each account's folder that holds the account's own directives: open, close, balance, pad, note, and
-# document. Changing it moves them to files of the new name on the next flush.
+# The file in each account's folder that holds the account's own directives: open, close, balance, pad, and note.
+# Changing it moves them to files of the new name on the next flush.
 account_file = "account.bdb"
 
 # --- Compaction ---

@@ -126,19 +126,23 @@ files that still change often are the case to avoid. Past years rarely change, w
 | split             | a quarter or year file has more than 500 transactions                                  |
 
 The split threshold sits well above the merge thresholds, so a partition near a limit doesn't flip back and forth
-between being merged and split. Only transactions count. Other directives live in their own files. The limits are
+between being merged and split. Only transactions count, not the `document` directives beside them. The limits are
 `compact_quarter_limit`, `compact_year_limit`, and `split_limit` in [Configuration](configuration.md#compaction).
 
 ## Other directives
 
-Only transactions are partitioned by date. Everything else about an account goes in one file next to its
-partitions, and prices get one file per currency and year:
+Transactions and `document` directives are partitioned by date. Everything else about an account goes in one file
+next to its partitions, and prices get one file per currency and year:
 
 | Directive                                   | File                                                       |
 |---------------------------------------------|------------------------------------------------------------|
-| Open, Close, Balance, Pad, Note, Document   | `<Account/Path>/account.bdb` (named by `account_file`)     |
+| Document                                    | the account's partition for its date, as a transaction     |
+| Open, Close, Balance, Pad, Note             | `<Account/Path>/account.bdb` (named by `account_file`)     |
 | Price                                       | `prices/<CUR>/<YYYY>.<CUR>.bdb` (implicit prices unrouted) |
 | Synthetic (e.g. `P`)                        | unrouted                                                   |
+
+A document's partition is the one that covers its date, or a new monthly one, so a month can have a file that holds
+only documents. `compact` merges those like any other.
 
 Entries whose source file isn't in the store (for example a hand-written `.beancount` file) are unrouted, so a flush
 never moves or duplicates them.
@@ -162,15 +166,16 @@ points to its file with a path relative to the file that holds the directive.
 
 ```
 Assets/Checking/Bank/
-  account.bdb                             open, balances, notes, and document directives
-  2026/2026-11.bdb                        transactions
+  account.bdb                             open, balances, and notes
+  2026/2026-11.bdb                        transactions, and the directive for the notice below
   2026/docs/2026-11-30.notice.pdf         a document dated November 30
   2026/docs/2026-Q3.statement.pdf         a document for a period, dated its last day, September 30
 ```
 
 - **Location.** A document's file belongs in the `docs` folder of its account's year folder, next to that year's
   transactions: `<Account/Path>/<YYYY>/docs/`. That's the directive's own account, even for a commodity or cash
-  sub-account whose directives are in its parent's account file. Partitioning by year keeps any one folder from growing without bound.
+  sub-account whose directives are in its parent's files. Partitioning by year keeps any one folder from growing
+  without bound.
 - **Name.** A file is named for a date or a period:
   - `<YYYY-MM-DD>.<name>.<ext>`, from the directive's date and the file's own name. A name that already starts with
     that date is kept as it is, and one that starts with another date gets the directive's instead. The folder is
@@ -180,7 +185,7 @@ Assets/Checking/Bank/
 - **Flush moves files.** When a `document` directive points anywhere else (inside the store or outside it, for
   example a downloads folder), flush moves the file to its location and rewrites the directive to point there.
 - **Relative paths.** Beancount resolves a relative document path against the file that holds the directive, so
-  `account.bdb` stores `2026/docs/2026-11-30.notice.pdf`, and the store stays valid wherever it's checked out.
+  `2026/2026-11.bdb` stores `docs/2026-11-30.notice.pdf`, and the store stays valid wherever it's checked out.
 - **Moves are part of the changeset.** They're journaled with the other writes (see
   [Writing safely](writing-safely.md#plan-verify-and-apply)). A file brought in from outside the store is copied
   first, and its source is removed only after the rest of the changeset is applied.

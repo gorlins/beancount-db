@@ -156,8 +156,8 @@ class Config:
     )
     account_file: str = _setting(
         "account.bdb",
-        "The file in each account's folder that holds the account's own directives: open, close, balance, pad, note, "
-        "and document. Changing it moves them to files of the new name on the next flush.",
+        "The file in each account's folder that holds the account's own directives: open, close, balance, pad, and "
+        "note. Changing it moves them to files of the new name on the next flush.",
         LEDGER,
     )
 

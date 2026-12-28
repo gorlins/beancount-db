@@ -119,7 +119,7 @@ def test_documents_with_the_same_contents_are_one_document(ledger, tmp_path_fact
         f'2026-11-30 document Assets:Checking "{downloads / "statement-copy.pdf"}"\n',
     )
     assert len(plan.dropped) == 1
-    text = ledger.read("Assets/Checking/account.bdb")
+    text = ledger.read("Assets/Checking/2026/2026-11.bdb")
     assert text.count(" document ") == 1
     # Only the kept document's file moves into the store; the duplicate's file is left where it was.
     assert len(ledger.files_under("Assets/Checking/2026/docs")) == 1
@@ -137,7 +137,7 @@ def test_documents_with_different_contents_are_both_kept(ledger, tmp_path_factor
         f'2026-11-30 document Assets:Checking "{downloads / "letter.pdf"}"\n',
     )
     assert not plan.dropped
-    assert ledger.read("Assets/Checking/account.bdb").count(" document ") == 2
+    assert ledger.read("Assets/Checking/2026/2026-11.bdb").count(" document ") == 2
 
 
 # Prices

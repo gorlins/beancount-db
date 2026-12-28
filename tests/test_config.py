@@ -156,9 +156,9 @@ def test_documents_left_in_place(ledger, tmp_path_factory):
     outside = tmp_path_factory.mktemp("downloads") / "statement.pdf"
     outside.write_bytes(b"%PDF")
     configure(ledger, "manage_documents = false\n")
-    text = flushed(ledger, f'2026-11-30 document Assets:Checking "{outside}"\n', "Assets/Checking/account.bdb")
+    text = flushed(ledger, f'2026-11-30 document Assets:Checking "{outside}"\n', "Assets/Checking/2026/2026-11.bdb")
     assert outside.exists()
-    assert f'"{os.path.relpath(outside, os.path.join(ledger.root, "Assets/Checking"))}"' in text
+    assert f'"{os.path.relpath(outside, os.path.join(ledger.root, "Assets/Checking/2026"))}"' in text
 
 
 def test_duplicates_kept(ledger):

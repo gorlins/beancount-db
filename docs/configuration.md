@@ -101,7 +101,7 @@ These describe the ledger rather than an opinion, so both profiles keep whatever
 | `precision` | `{}` | Decimal places per commodity, for example `{ USD = 2 }`. Overrides the precision inferred from the ledger (the most common number of decimals for each commodity). |
 | `currency_column` | `76` | The column (counting from 1) where the currency of every amount starts. |
 | `index` | `"db.bdb"` | The index file that includes every store file, relative to the store root. |
-| `account_file` | `"account.bdb"` | The file in each account's folder that holds the account's own directives: open, close, balance, pad, note, and document. Changing it moves them to files of the new name on the next flush. |
+| `account_file` | `"account.bdb"` | The file in each account's folder that holds the account's own directives: open, close, balance, pad, and note. Changing it moves them to files of the new name on the next flush. |
 
 ### Compaction
 

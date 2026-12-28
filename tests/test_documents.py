@@ -1,6 +1,5 @@
 """Document files: periods in their names, and directives for files saved in the document folders."""
 
-import os
 from datetime import date
 
 import pytest
@@ -13,7 +12,8 @@ from beancount_db.store import FlushError
 from .conftest import inbox
 
 ACCOUNT_FILE = "Assets/Checking/account.bdb"
-DOCS = "Assets/Checking/2026/docs"
+YEAR = "Assets/Checking/2026"
+DOCS = f"{YEAR}/docs"
 
 
 @pytest.fixture(autouse=True)
@@ -109,7 +109,7 @@ def test_a_file_named_for_a_period_keeps_its_name_and_its_directives_date(ledger
     outside.write_text("q1")
     inbox(ledger, f'2026-04-02 document Assets:Checking "{outside}"\n')
     ledger.flush()
-    assert '2026-04-02 document Assets:Checking "2026/docs/2026-Q1.statement.pdf"' in ledger.read(ACCOUNT_FILE)
+    assert '2026-04-02 document Assets:Checking "docs/2026-Q1.statement.pdf"' in ledger.read(f"{YEAR}/2026-04.bdb")
     assert ledger.exists(f"{DOCS}/2026-Q1.statement.pdf") and not outside.exists()
     assert ledger.flush().empty
 
@@ -147,10 +147,9 @@ def test_files_in_document_folders_get_directives(ledger):
         ("Liabilities/Card/2026/docs/2025-12-18 - 2026-01-17.statement.pdf", date(2026, 1, 17)),
     ]
     assert plan.moves == [] and plan.unrecorded == []
-    text = ledger.read(ACCOUNT_FILE)
-    assert '2026-11-30 document Assets:Checking "2026/docs/2026-11-30.notice.pdf"' in text
-    assert '2026-03-31 document Assets:Checking "2026/docs/2026-Q1.statement.pdf"' in text
-    assert "2026-01-17 document Liabilities:Card" in ledger.read("Liabilities/Card/account.bdb")
+    assert 'document Assets:Checking "docs/2026-11-30.notice.pdf"' in ledger.read(f"{YEAR}/2026-11.bdb")
+    assert 'document Assets:Checking "docs/2026-Q1.statement.pdf"' in ledger.read(f"{YEAR}/2026-03.bdb")
+    assert "2026-01-17 document Liabilities:Card" in ledger.read("Liabilities/Card/2026/2026-01.bdb")
     assert ledger.load()[1] == []
     assert ledger.flush().empty
 
@@ -159,6 +158,25 @@ def test_a_half_years_file_is_dated_its_last_day(ledger):
     ledger.write(f"{DOCS}/2026-H1.transactions.ofx", "h1")
     assert ledger.flush().recorded == [(f"{DOCS}/2026-H1.transactions.ofx", date(2026, 6, 30))]
     assert ledger.flush().empty
+
+
+def test_a_document_goes_to_the_file_that_covers_its_date(ledger):
+    ledger.write(f"{YEAR}/2026-Q1.bdb", '2026-02-01 * "Fee"\n  Assets:Checking  -1.00 USD\n  Expenses:Fees\n')
+    ledger.write("db.bdb", f'include "{YEAR}/2026-Q1.bdb"\n')
+    ledger.write(f"{DOCS}/2026-03.statement.pdf", "march")
+    ledger.flush()
+    assert '"docs/2026-03.statement.pdf"' in ledger.read(f"{YEAR}/2026-Q1.bdb")
+    assert not ledger.exists(f"{YEAR}/2026-03.bdb") and ledger.flush().empty
+
+
+def test_directives_in_the_account_file_move_to_the_files_for_their_dates(ledger):
+    ledger.write(f"{DOCS}/2026-Q3.statement.pdf", "q3")
+    account_file = "Assets/Checking/account.bdb"
+    ledger.write(account_file, '2026-09-30 document Assets:Checking "2026/docs/2026-Q3.statement.pdf"\n')
+    ledger.write("db.bdb", f'include "{account_file}"\n')
+    ledger.flush()
+    assert '"docs/2026-Q3.statement.pdf"' in ledger.read(f"{YEAR}/2026-09.bdb")
+    assert not ledger.exists(account_file) and ledger.flush().empty
 
 
 def test_a_file_in_the_wrong_years_folder_moves(ledger):
@@ -170,14 +188,14 @@ def test_a_file_in_the_wrong_years_folder_moves(ledger):
 
 
 def test_a_commodity_accounts_documents_stay_in_its_own_folder(ledger):
-    """Its directives are in its brokerage's account file, but two of these files can have one name."""
+    """Its directives are in its brokerage's files, but two of these files can have one name."""
     ledger.write("Assets/Broker/VTI/2026/docs/2026-Q1.statement.pdf", "vti")
     ledger.write("Assets/Broker/MMF/2026/docs/2026-Q1.statement.pdf", "mmf")
     plan = ledger.flush()
     assert len(plan.recorded) == 2 and plan.moves == []
-    text = ledger.read("Assets/Broker/account.bdb")
-    assert 'document Assets:Broker:VTI "VTI/2026/docs/2026-Q1.statement.pdf"' in text
-    assert 'document Assets:Broker:MMF "MMF/2026/docs/2026-Q1.statement.pdf"' in text
+    text = ledger.read("Assets/Broker/2026/2026-03.bdb")
+    assert 'document Assets:Broker:VTI "../VTI/2026/docs/2026-Q1.statement.pdf"' in text
+    assert 'document Assets:Broker:MMF "../MMF/2026/docs/2026-Q1.statement.pdf"' in text
     assert ledger.load()[1] == [] and ledger.flush().empty
 
 
@@ -262,7 +280,7 @@ def test_scanning_can_be_turned_off(ledger):
     ledger.write("beancount-db.toml", "scan_documents = false\n")
     ledger.write(f"{DOCS}/2026-Q1.statement.pdf", "q1")
     ledger.flush()
-    assert ledger.flush().recorded == [] and not os.path.exists(os.path.join(ledger.root, ACCOUNT_FILE))
+    assert ledger.flush().recorded == [] and not ledger.exists(f"{YEAR}/2026-03.bdb")
 
 
 def test_a_dry_run_and_check_show_a_file_to_record(ledger, capsys):
@@ -270,4 +288,4 @@ def test_a_dry_run_and_check_show_a_file_to_record(ledger, capsys):
     ledger.write(f"{DOCS}/2026-Q1.statement.pdf", "q1")
     assert cli.main(["check", ledger.main]) == 1
     assert f"record document {DOCS}/2026-Q1.statement.pdf on 2026-03-31" in capsys.readouterr().out
-    assert not ledger.exists(ACCOUNT_FILE)
+    assert not ledger.exists(f"{YEAR}/2026-03.bdb")
