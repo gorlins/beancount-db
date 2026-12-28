@@ -169,10 +169,12 @@ Assets/Checking/Bank/
 ```
 
 - **Location.** A document's file belongs in the `docs` folder of its account's year folder, next to that year's
-  transactions: `<Account/Path>/<YYYY>/docs/`. Partitioning by year keeps any one folder from growing without bound.
+  transactions: `<Account/Path>/<YYYY>/docs/`. That's the directive's own account, even for a commodity or cash
+  sub-account whose directives are in its parent's account file. Partitioning by year keeps any one folder from growing without bound.
 - **Name.** A file is named for a date or a period:
-  - `<YYYY-MM-DD>.<name>.<ext>`, from the directive's date and the file's own name, without a leading date if it
-    already has one. The folder is the date's year.
+  - `<YYYY-MM-DD>.<name>.<ext>`, from the directive's date and the file's own name. A name that already starts with
+    that date is kept as it is, and one that starts with another date gets the directive's instead. The folder is
+    the date's year.
   - `<period>.<name>.<ext>`, if the file's own name starts with a [period](#periods-in-file-names). The name is kept
     as it is, and the folder is the year the period ends in. The directive keeps its date, whatever it is.
 - **Flush moves files.** When a `document` directive points anywhere else (inside the store or outside it, for
@@ -182,6 +184,8 @@ Assets/Checking/Bank/
 - **Moves are part of the changeset.** They're journaled with the other writes (see
   [Writing safely](writing-safely.md#plan-verify-and-apply)). A file brought in from outside the store is copied
   first, and its source is removed only after the rest of the changeset is applied.
+- **One file, several directives.** If directives of two accounts point to the same file, each account's folder gets a
+  copy of it.
 - **Never overwrite.** If the location already holds a different file, the flush fails. If it holds an identical
   file, the two directives are duplicates (see [Deduplication](deduplication.md)).
 - A directive whose file doesn't exist is already a beancount load error, so the flush refuses to run.
