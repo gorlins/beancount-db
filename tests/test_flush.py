@@ -495,16 +495,16 @@ def test_document_file_is_moved_into_the_store(ledger, tmp_path_factory):
     outside.write_bytes(b"%PDF statement")
     inbox(ledger, f'2026-11-30 document Assets:Checking "{outside}"\n')
     ledger.flush()
-    assert ledger.exists("Assets/Checking/docs/2026/2026-11-30.statement.pdf")
+    assert ledger.exists("Assets/Checking/2026/docs/2026-11-30.statement.pdf")
     assert not outside.exists()
-    assert 'document Assets:Checking "docs/2026/2026-11-30.statement.pdf"' in ledger.read("Assets/Checking/account.bdb")
+    assert 'document Assets:Checking "2026/docs/2026-11-30.statement.pdf"' in ledger.read("Assets/Checking/account.bdb")
     assert ledger.flush().empty
 
 
 def test_document_collision_fails(ledger, tmp_path_factory):
     outside = tmp_path_factory.mktemp("downloads") / "statement.pdf"
     outside.write_bytes(b"new")
-    ledger.write("Assets/Checking/docs/2026/2026-11-30.statement.pdf", "old")
+    ledger.write("Assets/Checking/2026/docs/2026-11-30.statement.pdf", "old")
     inbox(ledger, f'2026-11-30 document Assets:Checking "{outside}"\n')
     with pytest.raises(FlushError, match="different file"):
         ledger.flush()

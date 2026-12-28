@@ -1,0 +1,215 @@
+"""Document files: periods in their names, and directives for files saved in the document folders."""
+
+import os
+from datetime import date
+
+import pytest
+from fava.util.date_parser import parse_date
+
+from beancount_db import cli
+from beancount_db.documents import document_path, name_date, name_period
+from beancount_db.store import FlushError
+
+from .conftest import inbox
+
+ACCOUNT_FILE = "Assets/Checking/account.bdb"
+DOCS = "Assets/Checking/2026/docs"
+
+
+@pytest.fixture(autouse=True)
+def empty_store(ledger):
+    ledger.write("db.bdb", "")
+
+
+# Names
+
+
+@pytest.mark.parametrize(
+    "period",
+    [
+        "2026-Q1",
+        "2026-Q4",
+        "2024-02",
+        "2026-12",
+        "2026-W05",
+        "2020-W53",
+        "2026",
+        "2026-01-18 - 2026-02-17",
+        "2025-12 - 2026-Q1",
+    ],
+)
+def test_periods_are_read_as_fava_reads_them(period):
+    days = name_period(f"{period}.statement.pdf", years=(2026,))
+    fava = parse_date(period)
+    assert (days.first, days.last) == (fava.begin, fava.end_inclusive)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "statement.pdf",
+        "2026-03-31.statement.pdf",
+        "2026-Q5.statement.pdf",
+        "2026-13.statement.pdf",
+        "2026-3-1.statement.pdf",
+        "2026-W54.statement.pdf",
+        "20260331.statement.pdf",
+        "2026-02-17 - 2026-01-18.statement.pdf",
+        "2026-01-18 - 2026-02-30.statement.pdf",
+        "1099.form.pdf",
+    ],
+)
+def test_names_without_a_period(name):
+    assert name_period(name, years=(2026,)) is None
+
+
+def test_the_date_a_name_starts_with():
+    assert name_date("2026-03-31.statement.pdf") == date(2026, 3, 31)
+    assert name_date("2026-02-30.statement.pdf") is None
+    assert name_date("2026-01-18 - 2026-02-17.statement.pdf") is None
+
+
+@pytest.mark.parametrize(
+    "day, name, path",
+    [
+        ("2026-11-30", "statement.pdf", "2026/docs/2026-11-30.statement.pdf"),
+        ("2026-11-30", "2026-11-29 statement.pdf", "2026/docs/2026-11-30.statement.pdf"),
+        ("2026-11-30", "2026-11-30T120000Z.sync.json", "2026/docs/2026-11-30T120000Z.sync.json"),
+        ("2026-04-01", "2026-Q1.statement.pdf", "2026/docs/2026-Q1.statement.pdf"),
+        ("2026-01-02", "2025-Q4.statement.pdf", "2025/docs/2025-Q4.statement.pdf"),
+        ("2026-01-17", "2025-12-18 - 2026-01-17.card.pdf", "2026/docs/2025-12-18 - 2026-01-17.card.pdf"),
+        ("2026-01-31", "2025.tax.pdf", "2025/docs/2025.tax.pdf"),
+        ("2026-01-31", "1099.pdf", "2026/docs/2026-01-31.1099.pdf"),
+    ],
+)
+def test_where_a_document_belongs(day, name, path):
+    assert document_path(date.fromisoformat(day), name) == path
+    assert document_path(date.fromisoformat(day), path.rsplit("/", 1)[1]) == path  # and it stays there
+
+
+# Files that directives point to
+
+
+def test_a_file_named_for_a_period_keeps_its_name_and_its_directives_date(ledger, tmp_path_factory):
+    outside = tmp_path_factory.mktemp("downloads") / "2026-Q1.statement.pdf"
+    outside.write_text("q1")
+    inbox(ledger, f'2026-04-02 document Assets:Checking "{outside}"\n')
+    ledger.flush()
+    assert '2026-04-02 document Assets:Checking "2026/docs/2026-Q1.statement.pdf"' in ledger.read(ACCOUNT_FILE)
+    assert ledger.exists(f"{DOCS}/2026-Q1.statement.pdf") and not outside.exists()
+    assert ledger.flush().empty
+
+
+def test_documents_move_from_the_layout_before(ledger):
+    """Documents used to be in docs/<YYYY>/, rather than <YYYY>/docs/."""
+    ledger.write("Assets/Checking/docs/2026/2026-11-30.statement.pdf", "nov")
+    ledger.write(ACCOUNT_FILE, '2026-11-30 document Assets:Checking "docs/2026/2026-11-30.statement.pdf"\n')
+    ledger.write("db.bdb", f'include "{ACCOUNT_FILE}"\n')
+    ledger.flush()
+    assert ledger.read(f"{DOCS}/2026-11-30.statement.pdf") == "nov"
+    assert not ledger.exists("Assets/Checking/docs")
+    assert ledger.flush().empty
+
+
+def test_a_document_moves_out_of_a_folder_with_other_files(ledger):
+    ledger.write("downloads/statement.pdf", "nov")
+    ledger.write("downloads/other.pdf", "other")
+    inbox(ledger, '2026-11-30 document Assets:Checking "downloads/statement.pdf"\n')
+    ledger.flush()
+    assert ledger.files_under("downloads") == ["downloads/other.pdf"]
+
+
+# Files without a directive
+
+
+def test_files_in_document_folders_get_directives(ledger):
+    ledger.write(f"{DOCS}/2026-11-30.notice.pdf", "notice")
+    ledger.write(f"{DOCS}/2026-Q1.statement.pdf", "q1")
+    ledger.write("Liabilities/Card/2026/docs/2025-12-18 - 2026-01-17.statement.pdf", "card")
+    plan = ledger.flush()
+    assert plan.recorded == [
+        (f"{DOCS}/2026-11-30.notice.pdf", date(2026, 11, 30)),
+        (f"{DOCS}/2026-Q1.statement.pdf", date(2026, 3, 31)),
+        ("Liabilities/Card/2026/docs/2025-12-18 - 2026-01-17.statement.pdf", date(2026, 1, 17)),
+    ]
+    assert plan.moves == [] and plan.unrecorded == []
+    text = ledger.read(ACCOUNT_FILE)
+    assert '2026-11-30 document Assets:Checking "2026/docs/2026-11-30.notice.pdf"' in text
+    assert '2026-03-31 document Assets:Checking "2026/docs/2026-Q1.statement.pdf"' in text
+    assert "2026-01-17 document Liabilities:Card" in ledger.read("Liabilities/Card/account.bdb")
+    assert ledger.load()[1] == []
+    assert ledger.flush().empty
+
+
+def test_a_file_in_the_wrong_years_folder_moves(ledger):
+    ledger.write(f"{DOCS}/2025-Q4.statement.pdf", "q4")
+    ledger.flush()
+    assert ledger.exists("Assets/Checking/2025/docs/2025-Q4.statement.pdf")
+    assert not ledger.exists(DOCS)
+    assert ledger.flush().empty
+
+
+def test_a_file_in_a_commodity_accounts_folder_moves_to_its_brokerage(ledger):
+    ledger.write("Assets/Broker/VTI/2026/docs/2026-03-31.trade.pdf", "trade")
+    ledger.flush()
+    assert ledger.exists("Assets/Broker/2026/docs/2026-03-31.trade.pdf")
+    assert 'document Assets:Broker:VTI "2026/docs/2026-03-31.trade.pdf"' in ledger.read("Assets/Broker/account.bdb")
+    assert ledger.flush().empty
+
+
+def test_files_that_cant_have_a_directive_are_reported(ledger, capsys):
+    ledger.write(f"{DOCS}/statement.pdf", "undated")
+    ledger.write(f"{DOCS}/more/2026-01-31.nested.pdf", "nested")
+    ledger.write(f"{DOCS}/.DS_Store", "junk")
+    ledger.write("Assets/Unknown/2026/docs/2026-01-31.x.pdf", "unknown")
+    ledger.write("Assets/Checking/1999/docs/1999-Q4.x.pdf", "before the account")
+    ledger.write("notes/2026/docs/2026-01-31.x.pdf", "not an account's")
+    ledger.flush()
+    plan = ledger.flush()
+    assert plan.empty and plan.recorded == []
+    assert plan.unrecorded == [
+        ("Assets/Checking/1999/docs/1999-Q4.x.pdf", "1999-12-31 is before Assets:Checking was opened"),
+        (f"{DOCS}/more", "folders inside a document folder aren't scanned"),
+        (f"{DOCS}/statement.pdf", "its name doesn't start with a date or a period"),
+        ("Assets/Unknown/2026/docs/2026-01-31.x.pdf", "the ledger doesn't open Assets:Unknown"),
+    ]
+    assert cli.main(["check", ledger.main]) == 0
+    assert f"no document directive for {DOCS}/statement.pdf" in capsys.readouterr().out
+
+
+def test_a_copy_of_a_recorded_document_is_reported(ledger):
+    ledger.write(f"{DOCS}/2026-03-31.a.pdf", "same")
+    ledger.write(f"{DOCS}/2026-Q1.b.pdf", "same")
+    plan = ledger.flush()
+    assert plan.recorded == [(f"{DOCS}/2026-03-31.a.pdf", date(2026, 3, 31))]
+    assert plan.unrecorded == [(f"{DOCS}/2026-Q1.b.pdf", "it's a copy of 2026-03-31.a.pdf")]
+    assert ledger.flush().empty
+
+
+def test_a_file_recorded_outside_the_store_isnt_recorded_again(ledger):
+    ledger.write(f"{DOCS}/2026-Q1.statement.pdf", "q1")
+    ledger.write("main.beancount", ledger.read("main.beancount") + 'include "hand.beancount"\n')
+    ledger.write("hand.beancount", f'2026-04-01 document Assets:Checking "{DOCS}/2026-Q1.statement.pdf"\n')
+    assert ledger.flush().recorded == []
+
+
+def test_two_files_for_one_place_fail(ledger):
+    ledger.write(f"{DOCS}/2026-Q1.statement.pdf", "one")
+    ledger.write("Assets/Checking/2025/docs/2026-Q1.statement.pdf", "another")
+    with pytest.raises(FlushError, match="different file"):
+        ledger.flush()
+
+
+def test_scanning_can_be_turned_off(ledger):
+    ledger.write("beancount-db.toml", "scan_documents = false\n")
+    ledger.write(f"{DOCS}/2026-Q1.statement.pdf", "q1")
+    ledger.flush()
+    assert ledger.flush().recorded == [] and not os.path.exists(os.path.join(ledger.root, ACCOUNT_FILE))
+
+
+def test_a_dry_run_and_check_show_a_file_to_record(ledger, capsys):
+    ledger.flush()
+    ledger.write(f"{DOCS}/2026-Q1.statement.pdf", "q1")
+    assert cli.main(["check", ledger.main]) == 1
+    assert f"record document {DOCS}/2026-Q1.statement.pdf on 2026-03-31" in capsys.readouterr().out
+    assert not ledger.exists(ACCOUNT_FILE)

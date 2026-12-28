@@ -9,7 +9,7 @@ Implemented, with tests on fixture ledgers, and in use on a real ledger:
 - the load-error gate, the lost-entry guard, plan, verify, apply, the journal, crash recovery, empty-folder cleanup,
   and the checks for case clashes and files left behind
 - provable duplicates and look-alike errors
-- managed document files
+- managed document files, and directives for files saved in the document folders
 - ledger signatures
 - `flush`, `compact`, `split`, `check` (with `--converge`), `sign`, and `config`; each writing command takes
   `--dry-run` and `--sign`
@@ -42,7 +42,7 @@ package and a change means a second rewrite:
   left, so a card's folder doesn't show its payments. A liability's history is arguably the better home (see
   [Known limitations](partitions.md#known-limitations)).
 - **Empty lot specs on purchases**, whether `{}` should be written out ([Lots](lots.md), issue 4).
-- **Document file names** and what to do on a name collision ([Partitions](partitions.md)).
+- **Document name collisions**, whether to fail or add a suffix ([Partitions](partitions.md)).
 - **The two remaining dedup edge cases** ([Deduplication](deduplication.md)).
 
 ## Known issues

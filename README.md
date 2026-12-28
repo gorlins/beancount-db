@@ -128,6 +128,7 @@ beancount_db/
   config.py     Settings, profiles, and the generated beancount-db.toml
   format.py     Renderer for canonical entries, aligned on a fixed currency column
   route.py      Owning accounts and routing keys
+  documents.py  Document files: periods in their names, where they belong, and finding unrecorded ones
   partition.py  Partition map discovered from disk; compaction and split planning
   dedup.py      Duplicate rules and look-alike detection
   errors.py     Exceptions, all subclasses of BeancountDbError

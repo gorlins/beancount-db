@@ -5,6 +5,7 @@ from __future__ import annotations
 import enum
 import os
 import re
+from calendar import monthrange
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
@@ -71,6 +72,12 @@ class Period:
     def start(self) -> date:
         """The first day of the period."""
         return date(self.year, self.months[0], 1)
+
+    @property
+    def end(self) -> date:
+        """The last day of the period."""
+        month = self.months[-1]
+        return date(self.year, month, monthrange(self.year, month)[1])
 
     def __contains__(self, other: date | Period) -> bool:
         """``d in period`` for a date, or ``finer in period`` for a period that lies entirely inside this one."""
