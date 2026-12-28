@@ -22,7 +22,7 @@ dropped.
   it as an error.
 - **Metadata on duplicates** is merged into the entry that's kept, so a duplicate's extra keys aren't lost.
 - **Documents** are deduplicated before their files are placed, so only the kept directive's file moves into the
-  store. A dropped duplicate's file is left where it was.
+  store. A dropped duplicate's file is left where it was, and a copy in a document folder isn't given a directive.
 - With `drop_duplicates` off, duplicates are kept and look-alikes aren't checked. Two transactions with the same `id`
   are still an error, because verify matches transactions by `id`.
 

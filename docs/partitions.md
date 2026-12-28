@@ -164,16 +164,21 @@ points to its file with a path relative to the file that holds the directive.
 Assets/Checking/Bank/
   account.bdb                             open, balances, notes, and document directives
   2026/2026-11.bdb                        transactions
-  docs/2026/2026-11-30.statement.pdf      the file behind a document directive
+  2026/docs/2026-11-30.notice.pdf         a document dated November 30
+  2026/docs/2026-Q3.statement.pdf         a document for a period, dated its last day, September 30
 ```
 
-- **Location.** A document's file belongs at `<Account/Path>/docs/<YYYY>/<YYYY-MM-DD>.<name>.<ext>`, from the
-  directive's account and date. `<name>` is the file's own name, without a leading date if it already has one.
-  Partitioning by year keeps any one folder from growing without bound.
+- **Location.** A document's file belongs in the `docs` folder of its account's year folder, next to that year's
+  transactions: `<Account/Path>/<YYYY>/docs/`. Partitioning by year keeps any one folder from growing without bound.
+- **Name.** A file is named for a date or a period:
+  - `<YYYY-MM-DD>.<name>.<ext>`, from the directive's date and the file's own name, without a leading date if it
+    already has one. The folder is the date's year.
+  - `<period>.<name>.<ext>`, if the file's own name starts with a [period](#periods-in-file-names). The name is kept
+    as it is, and the folder is the year the period ends in. The directive keeps its date, whatever it is.
 - **Flush moves files.** When a `document` directive points anywhere else (inside the store or outside it, for
   example a downloads folder), flush moves the file to its location and rewrites the directive to point there.
 - **Relative paths.** Beancount resolves a relative document path against the file that holds the directive, so
-  `account.bdb` stores `docs/2026/2026-11-30.statement.pdf`, and the store stays valid wherever it's checked out.
+  `account.bdb` stores `2026/docs/2026-11-30.notice.pdf`, and the store stays valid wherever it's checked out.
 - **Moves are part of the changeset.** They're journaled with the other writes (see
   [Writing safely](writing-safely.md#plan-verify-and-apply)). A file brought in from outside the store is copied
   first, and its source is removed only after the rest of the changeset is applied.
@@ -181,8 +186,45 @@ Assets/Checking/Bank/
   file, the two directives are duplicates (see [Deduplication](deduplication.md)).
 - A directive whose file doesn't exist is already a beancount load error, so the flush refuses to run.
 
-Directory discovery (`option "documents"`) isn't used. Beancount only discovers files in a folder named after an
-account, so it can't see files in year folders.
+#### Finding files
+
+Flush also works the other way: it scans every account's `<YYYY>/docs/` folders, and adds a `document` directive for
+each file that no directive points to. So filing a statement is a matter of saving it in the folder. The directive's
+account is the folder's, and its date is the one the file's name starts with, or the last day of the period it starts
+with: `2026-Q1.statement.pdf` is dated 2026-03-31. `check` fails while a file is waiting for its directive, and
+`scan_documents` turns scanning off.
+
+A file that can't be given a directive is listed in the plan, with the reason, and left alone. It doesn't stop the
+flush. That's a file:
+
+- whose name doesn't start with a date or a period;
+- whose account the ledger doesn't open, or opens only after the file's date, since the directive would be a load
+  error;
+- that's a copy of a document the account already has on that date (unless `drop_duplicates` is off);
+- in a folder inside a `docs` folder.
+
+Hidden files are ignored. Removing a directive but not its file only brings the directive back; remove both. A
+recorded file that's renamed or removed by hand is a load error until its directive is changed too.
+
+Beancount's own discovery (`option "documents"`) isn't used. It only finds files in a folder named after an account,
+so it can't see files in year folders, and it doesn't read periods.
+
+#### Periods in file names
+
+Periods are written as in [Fava](https://github.com/beancount/fava)'s time filter:
+
+| Name starts with          | Example                                      | Last day   |
+|---------------------------|----------------------------------------------|------------|
+| a quarter                 | `2026-Q1.statement.pdf`                      | 2026-03-31 |
+| a month                   | `2026-02.statement.pdf`                      | 2026-02-28 |
+| an ISO week               | `2026-W05.timesheet.pdf`                     | 2026-02-01 |
+| a range (both ends count) | `2026-01-18 - 2026-02-17.statement.pdf`      | 2026-02-17 |
+| a year                    | `2025.tax-form.pdf`                          | 2025-12-31 |
+
+A name can start with a number that isn't a year (`1099.form.pdf`), so a year alone only counts in that year's folder,
+or on a directive dated in that year or the next. Fiscal years (`FY2026`) aren't read, since when they end is a Fava
+option. The code uses beancount-db's own partition periods rather than Fava's parser, because the core doesn't depend
+on Fava; a test checks that the two agree.
 
 ## Tests
 
@@ -193,8 +235,10 @@ account, so it can't see files in year folders.
 - Compaction output equals routing the entries there from the start, and `split` reverses it.
 - A document directive pointing outside the store has its file moved to its location and its path rewritten, and a
   collision with a different file fails the flush.
+- Each kind of period in a file name gives the same days as Fava's parser, and a mistyped one isn't read as a year.
+- A file in a document folder without a directive gets one, once, and one that can't is reported.
 
 ## Open questions
 
-1. **Document names.** Is `<YYYY-MM-DD>.<name>.<ext>` the right file name, and should a name collision with a
-   different file fail the flush (as proposed) or get a numeric suffix?
+1. **Document name collisions.** Should a name collision with a different file fail the flush (as now) or get a
+   numeric suffix?

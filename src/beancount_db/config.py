@@ -103,8 +103,15 @@ class Config:
     )
     manage_documents: bool = _setting(
         True,
-        "Move the files `document` directives point to into the store, at `<account>/docs/<YYYY>/`. When off, files "
+        "Move the files `document` directives point to into the store, at `<account>/<YYYY>/docs/`. When off, files "
         "stay where they are and directives point to them with a relative path.",
+        LAYOUT,
+        gentle=False,
+    )
+    scan_documents: bool = _setting(
+        True,
+        "Add a `document` directive for each file in an account's `<YYYY>/docs/` folders that has none, dated by the "
+        "date its name starts with, or the last day of the period it starts with (`2026-Q1.statement.pdf`).",
         LAYOUT,
         gentle=False,
     )

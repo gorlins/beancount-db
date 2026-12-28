@@ -44,10 +44,15 @@ pad_precision = true
 
 # --- Layout and housekeeping ---
 
-# Move the files `document` directives point to into the store, at `<account>/docs/<YYYY>/`. When off, files stay
+# Move the files `document` directives point to into the store, at `<account>/<YYYY>/docs/`. When off, files stay
 # where they are and directives point to them with a relative path.
 # Standard: true. Least disruptive: false.
 manage_documents = true
+
+# Add a `document` directive for each file in an account's `<YYYY>/docs/` folders that has none, dated by the date its
+# name starts with, or the last day of the period it starts with (`2026-Q1.statement.pdf`).
+# Standard: true. Least disruptive: false.
+scan_documents = true
 
 # Drop provable duplicates (identical balances, prices, notes, and documents) and fail on look-alikes. When off,
 # duplicates are kept and look-alikes aren't checked.

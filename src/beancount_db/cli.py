@@ -180,6 +180,8 @@ def cmd_check(args) -> int:
     plan = store.flush(entries, options_map, errors, dry_run=True)
     status = 0
     if plan.empty:
+        for line in plan.warnings():
+            print(line)
         print("the store is canonical")
     else:
         print(plan.summary())

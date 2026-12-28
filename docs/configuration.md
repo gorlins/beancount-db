@@ -55,7 +55,8 @@ Any order works, since every switch is independent. One that keeps each commit s
 | 8 | `posting_order` | postings reordered within transactions |
 | 9 | `sort_metadata` | metadata lines reordered |
 | 10 | `tags_and_links` | tags and links move off the header line |
-| 11 | `manage_documents` | document files move into `docs/` folders, and their directives change paths |
+| 11 | `manage_documents` | document files move into `<YYYY>/docs/` folders, and their directives change paths |
+| 12 | `scan_documents` | a `document` directive added for each file in those folders without one |
 
 A switch can be turned back off at any time, and the next flush rewrites what it affects.
 
@@ -83,7 +84,8 @@ These switches change where things are stored, or what flush cleans up. See [Par
 
 | Setting | Standard | Least disruptive | What it does |
 |---|---|---|---|
-| `manage_documents` | `true` | `false` | Move the files `document` directives point to into the store, at `<account>/docs/<YYYY>/`. When off, files stay where they are and directives point to them with a relative path. |
+| `manage_documents` | `true` | `false` | Move the files `document` directives point to into the store, at `<account>/<YYYY>/docs/`. When off, files stay where they are and directives point to them with a relative path. |
+| `scan_documents` | `true` | `false` | Add a `document` directive for each file in an account's `<YYYY>/docs/` folders that has none, dated by the date its name starts with, or the last day of the period it starts with (`2026-Q1.statement.pdf`). See [Finding files](partitions.md#finding-files). |
 | `drop_duplicates` | `true` | `false` | Drop provable duplicates (identical balances, prices, notes, and documents) and fail on look-alikes. When off, duplicates are kept and look-alikes aren't checked. |
 | `remove_empty_folders` | `true` | `false` | Remove folders under the store root that a flush leaves with no files. |
 

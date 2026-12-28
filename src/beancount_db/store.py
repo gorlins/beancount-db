@@ -9,6 +9,7 @@ import re
 from collections import defaultdict
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
+from datetime import date
 from decimal import Decimal
 
 from beancount.core import data
@@ -30,6 +31,7 @@ from .canonical import (
 )
 from .config import CONFIG_NAME, Config
 from .dedup import Item, dedup
+from .documents import document_path, find_unrecorded, real
 from .errors import CanonicalError, FlushError, StoreLocked  # FlushError is re-exported for callers
 from .format import HEADER, render_directive, render_file, render_txn
 from .partition import Layout, Period, discover, normalize, parse_path, partition_path, route
@@ -114,6 +116,10 @@ class Plan:
     #: Hash of every path the plan touches, as read (None if the file didn't exist).
     hashes: dict[str, str | None]
     dropped: list[Item]
+    #: Files in document folders the plan adds a directive for: (store-relative path, date).
+    recorded: list[tuple[str, date]]
+    #: Files in document folders that have no directive and can't be given one: (store-relative path, reason).
+    unrecorded: list[tuple[str, str]]
     counts: dict[str, dict[Period, int]]
     #: Canonical transactions by id, with the input entries they came from.
     sources: dict[str, data.Transaction] = field(default_factory=dict)
@@ -133,14 +139,20 @@ class Plan:
         for rel in sorted(self.writes):
             lines.append(f"{'write' if self.hashes.get(rel) else 'create'} {rel}")
         lines += [f"remove {rel}" for rel in sorted(self.removes)]
+        lines += [f"record document {rel} on {day}" for rel, day in self.recorded]
         lines += [f"move {src} → {dst}" for src, dst in self.moves]
         lines += [f"remove empty folder {rel}" for rel in self.empty_dirs]
         lines += [f"drop duplicate {type(i.entry).__name__} on {i.entry.date}" for i in self.dropped]
+        lines += self.warnings()
         lines.append(
             f"{self.routed} entries in {len(self.rendered) - 1} files; {len(self.writes)} to write, "
             f"{len(self.removes)} to remove, {len(self.moves)} documents to move, {len(self.dropped)} duplicates"
         )
         return "\n".join(lines)
+
+    def warnings(self) -> list[str]:
+        """What a flush can't put right by itself, one line each. It doesn't stop the flush."""
+        return [f"no document directive for {rel}: {why}" for rel, why in self.unrecorded]
 
 
 class Store:
@@ -306,11 +318,16 @@ class Store:
             elif isinstance(e, data.Price):
                 commodities.add(e.currency)
 
+        recorded, unrecorded = [], []
+        if self.config.scan_documents:
+            recorded, unrecorded = self._scan_documents(everything, config)
+
         # Classify and canonicalize.
         problems: list[str] = []
         items: list[tuple[str, Item]] = []
         sources: dict[str, data.Transaction] = {}
         candidates = [(e, None) for e in entries] + self._book_new(list(new_entries), options_map, raw_cache)
+        candidates += [(e, None) for e in recorded]
         for entry, raw_new in candidates:
             meta = entry.meta or {}
             filename = meta.get("filename") or ""
@@ -453,6 +470,8 @@ class Store:
             remove_sources=remove_sources,
             hashes=hashes,
             dropped=[i for _, i in items if id(i) in dropped_ids],
+            recorded=[(self.relpath(e.filename), e.date) for e in recorded],
+            unrecorded=[(rel, why) for rel, why in unrecorded if rel not in doc_targets],
             counts={k: dict(v) for k, v in counts.items()},
             sources=sources,
             canonical=canonical_text,
@@ -481,7 +500,7 @@ class Store:
         sources = {self.relpath(src) for src in remove_sources if src.startswith(self.root + os.sep)}
         targets = doc_targets | {dst for _, dst in moves}
         after = (files - removes - sources) | rendered | targets
-        managed_before = (set(owned) | sources | doc_targets) & files
+        managed_before = (set(owned) | doc_targets) & files
         managed_after = rendered | targets
 
         def ancestors(paths):
@@ -502,6 +521,28 @@ class Store:
             )
         return sorted(dirs - ancestors(after), key=lambda d: (-d.count("/"), d))
 
+    def _scan_documents(self, entries, config) -> tuple[list[data.Document], list[tuple[str, str]]]:
+        """Directives for the files in document folders that have none, and the files that can't have one."""
+        documents = [e for e in entries if isinstance(e, data.Document)]
+        opened = {e.account: e.date for e in entries if isinstance(e, data.Open)}
+        found, skipped = find_unrecorded(
+            self.root, {real(e.filename) for e in documents}, opened, set(config.account_types)
+        )
+        out = []
+        if found and config.drop_duplicates:
+            # A copy of a recorded document would only be dropped again as a duplicate, on every flush.
+            same = {(e.date, e.account, sha256(e.filename)): e.filename for e in documents}
+            for e in found:
+                key = (e.date, e.account, sha256(e.filename))
+                if key in same:
+                    skipped.append((e.filename, f"it's a copy of {os.path.basename(same[key])}"))
+                else:
+                    same[key] = e.filename
+                    out.append(e)
+        else:
+            out = found
+        return out, sorted((self.relpath(path), why) for path, why in skipped)
+
     def _plan_documents(self, items, problems):
         moves, remove_sources, doc_paths = [], [], {}
         targets: dict[str, str | None] = {}
@@ -510,10 +551,8 @@ class Store:
             if not isinstance(e, data.Document):
                 continue
             src = e.filename
-            name = re.sub(r"^\d{4}-\d{2}-\d{2}[._\- ]?", "", os.path.basename(src)) or "document"
-            account_dir = rel.rsplit("/", 1)[0]
-            target_rel = f"{account_dir}/docs/{e.date.year}/{e.date.isoformat()}.{name}"
-            doc_paths[id(item)] = f"docs/{e.date.year}/{e.date.isoformat()}.{name}"
+            doc_paths[id(item)] = document_path(e.date, os.path.basename(src))
+            target_rel = f"{rel.rsplit('/', 1)[0]}/{doc_paths[id(item)]}"
             target_abs = self.abspath(target_rel)
             if os.path.abspath(src) == target_abs:
                 targets[target_rel] = item.file_hash

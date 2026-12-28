@@ -122,7 +122,7 @@ def test_documents_with_the_same_contents_are_one_document(ledger, tmp_path_fact
     text = ledger.read("Assets/Checking/account.bdb")
     assert text.count(" document ") == 1
     # Only the kept document's file moves into the store; the duplicate's file is left where it was.
-    assert len(ledger.files_under("Assets/Checking/docs")) == 1
+    assert len(ledger.files_under("Assets/Checking/2026/docs")) == 1
     assert len(list(downloads.iterdir())) == 1
     assert ledger.flush().empty
 
