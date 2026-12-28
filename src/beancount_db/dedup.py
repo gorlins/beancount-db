@@ -21,6 +21,8 @@ class Item:
     file_hash: str | None = None
     #: For a transaction, the loaded entry it came from.
     source: object = None
+    #: For a document, the name to file it under, when that isn't its file's own.
+    name: str | None = None
 
 
 def _key(item: Item):

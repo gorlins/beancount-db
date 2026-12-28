@@ -31,7 +31,7 @@ from .canonical import (
 )
 from .config import CONFIG_NAME, Config
 from .dedup import Item, dedup
-from .documents import document_path, find_unrecorded, real
+from .documents import NAME_META, document_path, find_unrecorded, real
 from .errors import CanonicalError, FlushError, StoreLocked  # FlushError is re-exported for callers
 from .format import HEADER, render_directive, render_file, render_txn
 from .partition import Layout, Period, discover, normalize, parse_path, partition_path, route
@@ -273,18 +273,36 @@ class Store:
             raise FlushError("new entries don't balance", [_describe(e) for e in unbalanced])
         return list(zip(out, tagged, strict=True))
 
+    def ledger_config(self, entries, options_map) -> tuple[Config, set[str]]:
+        """The configuration resolved against the ledger's options and ``open`` directives, and its commodities."""
+        virtual, part_of, problems = open_settings(entries)
+        if problems:
+            raise FlushError("account settings in open metadata are invalid", problems)
+        config = replace(
+            self.config.for_ledger(options_map),
+            folds={**cash_folds(entries, options_map), **part_of},
+            virtual_opens=virtual,
+        )
+        commodities = set()
+        for e in entries:
+            if isinstance(e, data.Commodity):
+                commodities.add(e.currency)
+            elif isinstance(e, data.Open):
+                commodities.update(e.currencies or ())
+            elif isinstance(e, data.Transaction):
+                commodities.update(c for c in map(posting_currency, e.postings) if c)
+            elif isinstance(e, data.Price):
+                commodities.add(e.currency)
+        return config, commodities
+
     def plan(self, entries, options_map, errors=(), new_entries=(), layout: Layout | None = None) -> Plan:
         """Work out the store's correct content and what has to change on disk. Writes nothing."""
         self.check_errors(errors)
         self.check_loaded(options_map)
         if self.journal.pending:
             raise FlushError("an interrupted flush left a journal; run recovery first")
-        config = self.config.for_ledger(options_map)
         everything = list(entries) + list(new_entries)
-        virtual, part_of, problems = open_settings(everything)
-        if problems:
-            raise FlushError("account settings in open metadata are invalid", problems)
-        config = replace(config, folds={**cash_folds(everything, options_map), **part_of}, virtual_opens=virtual)
+        config, commodities = self.ledger_config(everything, options_map)
         if layout is None:
             layout = normalize(discover(self.root))
         owned = self.owned_files()
@@ -306,17 +324,6 @@ class Store:
                 if isinstance(r, data.Transaction) and r.meta.get("lineno") == lineno:
                     return r
             return None
-
-        commodities = set()
-        for e in list(entries) + list(new_entries):
-            if isinstance(e, data.Commodity):
-                commodities.add(e.currency)
-            elif isinstance(e, data.Open):
-                commodities.update(e.currencies or ())
-            elif isinstance(e, data.Transaction):
-                commodities.update(c for c in map(posting_currency, e.postings) if c)
-            elif isinstance(e, data.Price):
-                commodities.add(e.currency)
 
         recorded, unrecorded = [], []
         if self.config.scan_documents:
@@ -355,6 +362,7 @@ class Store:
                     item = Item(c)
                     if isinstance(c, data.Document):
                         item.file_hash = sha256(c.filename)
+                        item.name = meta.get(NAME_META)
                 elif isinstance(entry, data.Price):
                     c = canonical_directive(entry, config)
                     rel = f"prices/{c.currency}/{c.date.year}.{c.currency}.bdb"
@@ -551,7 +559,7 @@ class Store:
             if not isinstance(e, data.Document):
                 continue
             src = e.filename
-            doc_paths[id(item)] = document_path(e.date, os.path.basename(src))
+            doc_paths[id(item)] = document_path(e.date, item.name or os.path.basename(src))
             target_rel = f"{rel.rsplit('/', 1)[0]}/{doc_paths[id(item)]}"
             target_abs = self.abspath(target_rel)
             if os.path.abspath(src) == target_abs:

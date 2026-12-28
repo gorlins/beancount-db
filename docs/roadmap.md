@@ -14,7 +14,7 @@ Implemented, with tests on fixture ledgers, and in use on a real ledger:
 - `flush`, `compact`, `split`, `check` (with `--converge`), `sign`, and `config`; each writing command takes
   `--dry-run` and `--sign`
 - `import` with beangulp importers and hooks, as a `bean-db` command and as a command added to a beangulp
-  script (see [Importing](importing.md))
+  script, which files each source file as a document (see [Importing](importing.md))
 
 ## Adopting beancount-db in an existing ledger
 

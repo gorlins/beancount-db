@@ -193,6 +193,13 @@ class Config:
         "posting with another value for the same key is an error.",
         IMPORT,
     )
+    import_documents: bool = _setting(
+        True,
+        "When importing, record each source file with a `document` directive, unless it has one. With "
+        "`manage_documents` on, that also files it at `<account>/<YYYY>/docs/`, so `--archive` isn't needed.",
+        IMPORT,
+        gentle=False,
+    )
 
     # Set from the loaded ledger by :meth:`for_ledger`, never from the file.
     #: The ledger's account root names (``option "name_assets"`` and so on).

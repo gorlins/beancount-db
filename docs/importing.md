@@ -26,7 +26,7 @@ if __name__ == "__main__":
 
 ```bash
 python import.py import                             # every file in the archive
-python import.py import downloads/ --archive        # import new downloads, then file them in the archive
+python import.py import downloads/                  # import new downloads, and file them in the store
 python import.py import downloads/ --dry-run        # print what would be added, and the flush plan
 python import.py import --year 2025 --account Assets:Checking
 ```
@@ -34,7 +34,7 @@ python import.py import --year 2025 --account Assets:Checking
 **The `bean-db` command**, naming the script's `StoreIngest` (or any `beangulp.Ingest`, or a list of importers):
 
 ```bash
-bean-db import ledger.beancount --ingest import.py:INGEST --source downloads/ --archive
+bean-db import ledger.beancount --ingest import.py:INGEST --source downloads/
 ```
 
 **Python**, for a pipeline that fetches files first:
@@ -42,7 +42,7 @@ bean-db import ledger.beancount --ingest import.py:INGEST --source downloads/ --
 ```python
 from beancount_db.ingest import import_files
 
-result, plan = import_files(store, entries, options_map, errors, INGEST, ["new/"], archive=True)
+result, plan = import_files(store, entries, options_map, errors, INGEST, ["new/"])
 print(result.summary())
 ```
 
@@ -53,7 +53,7 @@ print(result.summary())
 The pipeline is beangulp's `extract` command, with the store in place of the printed output:
 
 1. **Find files.** Every file under the sources, in a stable order. The default source is the archive root (see
-   [Archiving](#archiving)). Which files to import is the importers' call: any file an importer's `identify` claims
+   [Archiving](#archiving-elsewhere)), plus the store's document folders. Which files to import is the importers' call: any file an importer's `identify` claims
    is imported, as with beangulp, and only files beangulp considers too large are left out. `--year` keeps files
    whose name starts with the year, the way `archive` names them, and `--account` keeps files whose importer's
    account is that account or under it. Both are checked before anything is extracted.
@@ -65,8 +65,9 @@ The pipeline is beangulp's `extract` command, with the store in place of the pri
 5. **Flush.** The unmarked entries go to `Store.flush` as `new_entries`, which books them against the ledger, routes
    them, verifies everything, and writes atomically, like any flush. A new transaction that doesn't balance is an
    error, since it would leave a ledger that no longer loads.
-6. **Archive** (with `--archive`). Once the flush has succeeded, each imported file moves to where beangulp's
-   `archive` would file it.
+6. **File the sources.** The same flush records each imported file with a `document` directive and moves it into the
+   store, so the entries and the file they came from arrive together or not at all. See
+   [Source files](#source-files).
 7. **Settle** (CLI only). New entries are flushed as importers wrote them, before the ledger's plugins have seen
    them, so the command flushes the reloaded ledger once more to persist what the plugins add (see
    [Plugins](plugins.md)). The store ends up canonical.
@@ -76,7 +77,7 @@ The pipeline is beangulp's `extract` command, with the store in place of the pri
 
 If any file fails, because its importer raised or because its ids disagree with the ledger's (see [Ids](#ids)),
 nothing is written and nothing is archived; `--keep-going` flushes the files that worked. `--dry-run` stops after
-printing the import report, the flush plan, and where files would be archived.
+printing the import report, the flush plan, and where files would be filed.
 
 ## Matching
 
@@ -153,12 +154,35 @@ other way around), and `filename`, `lineno`, and private keys are never copied. 
 A plugin that removes a key on load makes the key look missing on every import; the settling flush removes it again,
 so the files end up as a plain flush leaves them.
 
-## Archiving
+## Source files
 
-`--archive` moves each imported file to where beangulp's `archive` command files it: under the archive root, in the
-folder of the importer's account, named with the document's date and the importer's file name. Files already in their
-place stay there, and a file whose place is taken is left where it is and reported. Archiving happens only after a
-successful flush, and a dry run only reports where files would go.
+With `import_documents` on, which is the standard, each imported file gets a `document` directive in the importer's
+account, and is filed in that account's `<YYYY>/docs/` folder (see [Document files](partitions.md#document-files)).
+It leaves the folder it was imported from. This includes a file with no new entries, so reimporting an older archive
+files that too.
+
+- **Name.** The importer's `filename()`, or else the file's own name. If the file's own name starts with a
+  [period](partitions.md#periods-in-file-names) (`2026-Q1.statement.csv`) and the importer's doesn't, the period is
+  kept in front.
+- **Date.** The last day of the period the name starts with. Without one, it's the importer's `date()`, then a date
+  the file's own name starts with, then the day the file was last modified.
+- **An importer can write the directive itself**, to choose its date or add metadata such as `period`: if it extracts
+  a `document` that points to the file, that one is used.
+- **Once each.** A file that already has a directive keeps it and isn't moved by the import. One with the same
+  contents as a document the account already has is left where it is, and reported.
+- **What can't be filed** is left where it is and reported, and its entries are still imported: a file whose place is
+  taken by a different file, or whose account isn't open on its date.
+
+With `manage_documents` off, the directive points to the file where it is, and nothing moves. With
+`import_documents` off, no directive is added, and `--archive` can file the sources instead.
+
+## Archiving elsewhere
+
+With `import_documents` off, `--archive` moves each imported file to where beangulp's `archive` command files it:
+under the archive root, in the folder of the importer's account, named with the document's date and the importer's
+file name. Files already in their place stay there, and a file whose place is taken is left where it is and reported.
+Archiving happens only after a successful flush, and a dry run only reports where files would go. With
+`import_documents` on, `--archive` changes nothing, since the files are already filed in the store.
 
 The archive root is `--archive-root`, else the `archive_root` given to `StoreIngest`, else the store root. It's also
 the default source, so `import` with no sources reimports the whole archive. beangulp's `archive` command is still

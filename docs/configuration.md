@@ -57,6 +57,7 @@ Any order works, since every switch is independent. One that keeps each commit s
 | 10 | `tags_and_links` | tags and links move off the header line |
 | 11 | `manage_documents` | document files move into `<YYYY>/docs/` folders, and their directives change paths |
 | 12 | `scan_documents` | a `document` directive added for each file in those folders without one |
+| 13 | `import_documents` | none until the next import, which files its source files and adds their directives |
 
 A switch can be turned back off at any time, and the next flush rewrites what it affects.
 
@@ -125,6 +126,7 @@ Used by `import` (see [Importing](importing.md)).
 | Setting | Default | What it does |
 |---|---|---|
 | `import_id_keys` | `[]` | Metadata keys importers set to a source's own id for a statement line, such as OFX's `fitid` or Plaid's `plaid_id`, on a posting or on the transaction. When importing, a line with the same id as a posting in the ledger, in the statement's account, is that posting, whatever its date or amount. A line that matches a posting with another value for the same key is an error (see [Ids](importing.md#ids)). |
+| `import_documents` | `true` | When importing, record each source file with a `document` directive, unless it has one. With `manage_documents` on, that also files it at `<account>/<YYYY>/docs/`, so `--archive` isn't needed. `false` in the least disruptive profile. See [Source files](importing.md#source-files). |
 
 ## Per-account settings in `open` metadata
 

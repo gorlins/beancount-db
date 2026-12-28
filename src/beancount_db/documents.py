@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Container
+from collections.abc import Container, Iterator
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -15,6 +15,9 @@ from .partition import parse_filename
 
 #: The folder in each of an account's year folders that holds its documents: ``Assets/Bank/2026/docs/``.
 DOCS = "docs"
+
+#: Private metadata with the name to file a new document under, when that isn't its file's own.
+NAME_META = "__bdb_name__"
 
 _PART = r"\d{4}(?:-(?:\d{2}-\d{2}|\d{2}|Q[1-4]|W\d{2}))?"
 #: A period, or a range between two, at the start of a file name. What follows can't be more of a date, so that a
@@ -79,6 +82,13 @@ def name_period(name: str, years: Container[int] = ()) -> Days | None:
         return None
 
 
+def with_period_of(name: str, source: str) -> str:
+    """``name``, with the period that ``source`` starts with in front when ``name`` has none."""
+    if name_period(name) is not None or name_period(source) is None:
+        return name
+    return f"{_PERIOD.match(source)[0]}.{name}"
+
+
 def document_path(day: date, name: str) -> str:
     """Where a document dated ``day`` whose file is called ``name`` belongs, relative to its account's folder.
 
@@ -101,6 +111,17 @@ def real(path: str) -> str:
     return os.path.join(os.path.realpath(folder), name)
 
 
+def document_folders(root: str) -> Iterator[tuple[str, str, int, list[str], list[str]]]:
+    """The store's document folders, ``<Account/Path>/<YYYY>/docs``: each one's path, account, year, folders, and
+    files. The account is the one the path spells, whether or not there is one."""
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+        parts = os.path.relpath(dirpath, root).split(os.sep)
+        if len(parts) >= 3 and parts[-1] == DOCS and _YEAR.fullmatch(parts[-2]):
+            yield dirpath, ":".join(parts[:-2]), int(parts[-2]), list(dirnames), sorted(filenames)
+            dirnames.clear()
+
+
 def find_unrecorded(root: str, recorded: Container[str], opened: dict[str, date], roots: Container[str]):
     """Files in the store's document folders (``<Account/Path>/<YYYY>/docs/``) that no directive points to.
 
@@ -110,15 +131,11 @@ def find_unrecorded(root: str, recorded: Container[str], opened: dict[str, date]
     """
     found: list[data.Document] = []
     skipped: list[tuple[str, str]] = []
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
-        parts = os.path.relpath(dirpath, root).split(os.sep)
-        if len(parts) < 3 or parts[-1] != DOCS or not _YEAR.fullmatch(parts[-2]) or parts[0] not in roots:
+    for dirpath, account, year, dirnames, filenames in document_folders(root):
+        if account.split(":")[0] not in roots:
             continue
         skipped += [(os.path.join(dirpath, d), "folders inside a document folder aren't scanned") for d in dirnames]
-        dirnames.clear()
-        account, year = ":".join(parts[:-2]), int(parts[-2])
-        for name in sorted(filenames):
+        for name in filenames:
             path = os.path.join(dirpath, name)
             if name.startswith(".") or real(path) in recorded:
                 continue

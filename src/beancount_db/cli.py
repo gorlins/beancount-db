@@ -287,7 +287,9 @@ def main(argv=None) -> int:
     )
     imp.add_argument("--keep-going", "-k", action="store_true", help="flush the files that worked when some fail")
     imp.add_argument(
-        "--archive", action="store_true", help="move imported files into the archive, as beangulp's archive does"
+        "--archive",
+        action="store_true",
+        help="move imported files into the archive, as beangulp's archive does (when import_documents is off)",
     )
     imp.add_argument(
         "--archive-root",
