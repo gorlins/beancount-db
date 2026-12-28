@@ -149,12 +149,50 @@ def test_a_file_in_the_wrong_years_folder_moves(ledger):
     assert ledger.flush().empty
 
 
-def test_a_file_in_a_commodity_accounts_folder_moves_to_its_brokerage(ledger):
-    ledger.write("Assets/Broker/VTI/2026/docs/2026-03-31.trade.pdf", "trade")
+def test_a_commodity_accounts_documents_stay_in_its_own_folder(ledger):
+    """Its directives are in its brokerage's account file, but two of these files can have one name."""
+    ledger.write("Assets/Broker/VTI/2026/docs/2026-Q1.statement.pdf", "vti")
+    ledger.write("Assets/Broker/MMF/2026/docs/2026-Q1.statement.pdf", "mmf")
+    plan = ledger.flush()
+    assert len(plan.recorded) == 2 and plan.moves == []
+    text = ledger.read("Assets/Broker/account.bdb")
+    assert 'document Assets:Broker:VTI "VTI/2026/docs/2026-Q1.statement.pdf"' in text
+    assert 'document Assets:Broker:MMF "MMF/2026/docs/2026-Q1.statement.pdf"' in text
+    assert ledger.load()[1] == [] and ledger.flush().empty
+
+
+def test_files_in_place_are_never_renamed(ledger):
+    names = ["2026-01-31 a.pdf", "2026-01-31-a.pdf", "2026-01-31.a.pdf", "2026-01-31.pdf", "2026-Q1 a.pdf"]
+    for name in names:
+        ledger.write(f"{DOCS}/{name}", name)
+    plan = ledger.flush()
+    assert len(plan.recorded) == len(names) and plan.moves == []
+    assert ledger.files_under(DOCS) == sorted(f"{DOCS}/{name}" for name in names)
+    assert ledger.load()[1] == [] and ledger.flush().empty
+
+
+def test_a_file_in_place_but_reached_by_another_path_is_kept(ledger, tmp_path_factory):
+    link = tmp_path_factory.mktemp("elsewhere") / "ledger"
+    link.symlink_to(ledger.root)
+    ledger.write(f"{DOCS}/2026-Q1.statement.pdf", "q1")
+    inbox(ledger, f'2026-04-02 document Assets:Checking "{link / DOCS / "2026-Q1.statement.pdf"}"\n')
+    plan = ledger.flush()
+    assert plan.recorded == [] and plan.moves == [] and plan.remove_sources == []
+    assert ledger.read(f"{DOCS}/2026-Q1.statement.pdf") == "q1"
+    assert ledger.load()[1] == [] and ledger.flush().empty
+
+
+def test_a_file_two_accounts_share_is_kept_for_both(ledger):
+    ledger.write(f"{DOCS}/2026-Q1.statement.pdf", "q1")
+    inbox(
+        ledger,
+        f'2026-03-31 document Assets:Savings "{DOCS}/2026-Q1.statement.pdf"\n'
+        f'2026-03-31 document Assets:Checking "{DOCS}/2026-Q1.statement.pdf"\n',
+    )
     ledger.flush()
-    assert ledger.exists("Assets/Broker/2026/docs/2026-03-31.trade.pdf")
-    assert 'document Assets:Broker:VTI "2026/docs/2026-03-31.trade.pdf"' in ledger.read("Assets/Broker/account.bdb")
-    assert ledger.flush().empty
+    assert ledger.exists(f"{DOCS}/2026-Q1.statement.pdf")
+    assert ledger.exists("Assets/Savings/2026/docs/2026-Q1.statement.pdf")
+    assert ledger.load()[1] == [] and ledger.flush().empty
 
 
 def test_files_that_cant_have_a_directive_are_reported(ledger, capsys):

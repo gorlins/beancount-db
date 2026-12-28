@@ -82,30 +82,36 @@ def name_period(name: str, years: Container[int] = ()) -> Days | None:
 def document_path(day: date, name: str) -> str:
     """Where a document dated ``day`` whose file is called ``name`` belongs, relative to its account's folder.
 
-    A name that starts with a period stays as it is, in the folder of the year the period ends. Any other gets the
-    directive's date in front, in place of a date it already starts with.
+    A name that starts with a period stays as it is, in the folder of the year the period ends, and so does one that
+    starts with the directive's date. Any other gets the directive's date in front, in place of one it starts with.
     """
     # A year's document may be dated after the year is over, such as a tax form that comes the next January.
     period = name_period(name, years=(day.year, day.year - 1))
     if period is not None:
         return f"{period.last.year}/{DOCS}/{name}"
-    if not re.match(rf"{day.isoformat()}[A-Za-z]", name):  # a timestamp, such as 2026-01-31T120000Z, stays whole
+    if not re.match(rf"{day.isoformat()}(?!\d)", name):
         name = re.sub(r"^\d{4}-\d{2}-\d{2}(?:[._\- ]|$)", "", name) or "document"
         name = f"{day.isoformat()}.{name}"
     return f"{day.year}/{DOCS}/{name}"
 
 
-def real(path: str) -> str:
-    """``path`` with links in its folder resolved, to compare files by, but not a link that is the file itself."""
-    folder, name = os.path.split(os.path.abspath(path))
-    return os.path.join(os.path.realpath(folder), name)
+def file_id(path: str) -> tuple[int, int] | None:
+    """What identifies the file at ``path`` however the path is written, or None if there isn't one. Paths can differ
+    through links, or on macOS in case or in how accents are encoded, and still be one file."""
+    try:
+        stat = os.stat(path)
+    except OSError:
+        return None
+    return stat.st_dev, stat.st_ino
 
 
-def find_unrecorded(root: str, recorded: Container[str], opened: dict[str, date], roots: Container[str]):
+def find_unrecorded(
+    root: str, recorded: Container[tuple[int, int] | None], opened: dict[str, date], roots: Container[str]
+):
     """Files in the store's document folders (``<Account/Path>/<YYYY>/docs/``) that no directive points to.
 
-    ``recorded`` holds the :func:`real` paths directives point to, ``opened`` the date each account was opened, and
-    ``roots`` the ledger's account root names. Returns a ``document`` directive for each file that can have one, and
+    ``recorded`` holds the :func:`file_id` of each file directives point to, ``opened`` the date each account was
+    opened, and ``roots`` the ledger's account root names. Returns a ``document`` directive for each file that can have one, and
     ``(path, reason)`` for each that can't.
     """
     found: list[data.Document] = []
@@ -120,7 +126,7 @@ def find_unrecorded(root: str, recorded: Container[str], opened: dict[str, date]
         account, year = ":".join(parts[:-2]), int(parts[-2])
         for name in sorted(filenames):
             path = os.path.join(dirpath, name)
-            if name.startswith(".") or real(path) in recorded:
+            if name.startswith(".") or file_id(path) in recorded:
                 continue
             period = name_period(name, years=(year,))
             day = period.last if period else name_date(name)
