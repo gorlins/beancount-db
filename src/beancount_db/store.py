@@ -361,6 +361,7 @@ class Store:
                     item = Item(c)
                     if isinstance(c, data.Document):
                         item.file_hash = sha256(c.filename)
+                        item.file_id = file_id(c.filename)
                         item.name = meta.get(NAME_META)
                 elif isinstance(entry, data.Price):
                     c = canonical_directive(entry, config)
