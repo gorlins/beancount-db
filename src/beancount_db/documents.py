@@ -16,10 +16,10 @@ from .partition import parse_filename
 #: The folder in each of an account's year folders that holds its documents: ``Assets/Bank/2026/docs/``.
 DOCS = "docs"
 
-_PART = r"\d{4}(?:-(?:\d{2}-\d{2}|\d{2}|Q[1-4]|W\d{2}))?"
+_PART = r"\d{4}(?:-(?:\d{2}-\d{2}|\d{2}|H[12]|Q[1-4]|W\d{2}))?"
 #: A period, or a range between two, at the start of a file name. What follows can't be more of a date, so that a
 #: mistyped one (``2026-Q5``, ``2026-3-1``) isn't read as the year it starts with.
-_PERIOD = re.compile(rf"({_PART})(?: - ({_PART}))?(?![0-9A-Za-z]|-\d|-[QW]\d| - \d)")
+_PERIOD = re.compile(rf"({_PART})(?: - ({_PART}))?(?![0-9A-Za-z]|-\d|-[HQW]\d| - \d)")
 _DATE = re.compile(r"(\d{4}-\d{2}-\d{2})(?!\d)")
 _YEAR = re.compile(r"\d{4}")
 
@@ -33,13 +33,17 @@ class Days:
 
 
 def _parse(text: str) -> Days:
-    """The days of one part of a period, as Fava's time filter reads them. Raises ValueError if there's no such day."""
+    """The days of one part of a period, as Fava's time filter reads them, or of a half-year, which it doesn't have.
+    Raises ValueError if there's no such day."""
     if len(text) == 10:
         day = date.fromisoformat(text)
         return Days(day, day)
     if "W" in text:
         monday = date.fromisocalendar(int(text[:4]), int(text[6:]), 1)
         return Days(monday, monday + timedelta(6))
+    if "H" in text:
+        year, first_half = int(text[:4]), text.endswith("1")
+        return Days(date(year, 1, 1), date(year, 6, 30)) if first_half else Days(date(year, 7, 1), date(year, 12, 31))
     period = parse_filename(f"{text}.bdb")
     if period is None:
         raise ValueError(f"not a period: {text!r}")
@@ -58,7 +62,7 @@ def name_date(name: str) -> date | None:
 
 
 def name_period(name: str, years: Container[int] = ()) -> Days | None:
-    """The period a file name starts with: a year, quarter, month, or ISO week, or a range such as
+    """The period a file name starts with: a year, half-year, quarter, month, or ISO week, or a range such as
     ``2026-01-18 - 2026-02-17``. None if there isn't one, or it's a single date.
 
     A year alone only counts when it's one of ``years``, since a name can start with another number
